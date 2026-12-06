@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kathmandu: Broken Meter — WebGL2 Edition</title>
+  <meta name="description" content="Open-world 3D Kathmandu Valley driving & story game built in C++20 + Raylib + WebGL2. Land on TIA Runway 02, pass the Golden Namaste Gate, and drive Yango across New Baneshwor, Maitighar, Singha Durbar & Ring Road." />
+  <meta property="og:title" content="Kathmandu: Broken Meter — Play in Browser (WebGL2)" />
+  <meta property="og:description" content="Land a Nepal Airlines A320 at TIA, drive Baba's Maruti 800 through the Namaste Gate to New Baneshwor Chowk, and hustle Yango across Kathmandu Valley." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #080a0f; color: #f4efe6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    #stage {
+      position: relative; width: 100vw; height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+    }
+    canvas.emscripten {
+      width: 100%; height: 100%; display: block;
+      background: #080a0f; outline: none;
+    }
+    #loader {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at 50% 35%, #1c1622 0%, #090b10 75%);
+      z-index: 30; transition: opacity 0.45s ease;
+    }
+    #loader.hidden { opacity: 0; pointer-events: none; }
+    .badge {
+      font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase;
+      color: #facc52; margin-bottom: 10px; text-align: center;
+    }
+    h1 {
+      font-size: clamp(26px, 4vw, 44px); font-weight: 800; letter-spacing: 0.06em;
+      color: #fff6e0; margin-bottom: 8px; text-align: center;
+    }
+    .rule { width: 220px; height: 3px; background: #dc1e2c; margin-bottom: 18px; }
+    .bar-wrap {
+      width: min(380px, 80vw); height: 8px; background: rgba(255,255,255,0.12);
+      border-radius: 999px; overflow: hidden; margin-bottom: 12px;
+    }
+    #bar { width: 8%; height: 100%; background: linear-gradient(90deg, #dc1e2c, #facc52); transition: width 0.2s ease; }
+    #status { font-size: 13px; color: #b8c2d4; text-align: center; padding: 0 16px; }
+
+    #controls {
+      position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(10, 12, 18, 0.72); border: 1px solid rgba(250, 204, 82, 0.28);
+      font-size: 12px; color: #d8dee9; pointer-events: none; white-space: nowrap; z-index: 5;
+    }
+    #controls b { color: #facc52; }
+
+    #touchToggle {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+      z-index: 20; padding: 6px 12px; border-radius: 999px;
+      background: rgba(12, 15, 22, 0.76); border: 1px solid rgba(250, 204, 82, 0.45);
+      color: #facc52; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+      cursor: pointer; backdrop-filter: blur(4px);
+    }
+
+    #touchHud {
+      position: absolute; inset: 0; z-index: 15; pointer-events: none;
+      display: none;
+    }
+    #touchHud.visible { display: block; }
+    .t-cluster {
+      position: absolute; bottom: 20px; display: flex; gap: 10px;
+      pointer-events: auto; align-items: flex-end;
+    }
+    .t-left { left: 18px; }
+    .t-right { right: 18px; flex-direction: column; align-items: flex-end; gap: 10px; }
+    .t-row { display: flex; gap: 10px; align-items: center; }
+    .t-top {
+      position: absolute; top: 14px; right: 16px; display: flex; gap: 8px;
+      pointer-events: auto;
+    }
+    .t-btn {
+      min-width: 58px; height: 58px; padding: 0 14px;
+      border-radius: 16px; border: 1.5px solid rgba(250, 204, 82, 0.48);
+      background: rgba(12, 15, 24, 0.68); color: #fff6e0;
+      font-size: 14px; font-weight: 800; letter-spacing: 0.05em;
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(4px); touch-action: none;
+    }
+    .t-btn.active { background: rgba(220, 30, 44, 0.85); border-color: #facc52; transform: scale(0.95); }
+    .t-btn.sm { min-width: 48px; height: 38px; border-radius: 10px; font-size: 12px; }
+    .t-btn.gas { min-width: 66px; height: 74px; border-color: rgba(88, 238, 146, 0.7); }
+    .t-btn.brk { min-width: 62px; height: 62px; border-color: rgba(242, 72, 78, 0.72); }
+
+    @media (pointer: coarse) {
+      #controls { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div id="loader">
+      <div class="badge">Tribhuvan International Airport (VNKT) • WebGL2</div>
+      <h1>KATHMANDU: BROKEN METER</h1>
+      <div class="rule"></div>
+      <div class="bar-wrap"><div id="bar"></div></div>
+      <div id="status">Loading Kathmandu Valley assets…</div>
+    </div>
+
+    <canvas class="emscripten" id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+
+    <button id="touchToggle" type="button">TOUCH PAD</button>
+
+    <div id="touchHud">
+      <div class="t-top">
+        <button class="t-btn sm" data-tap="3">SKIP</button>
+        <button class="t-btn sm" data-tap="5">WEP</button>
+        <button class="t-btn sm" data-tap="4">MENU</button>
+      </div>
+      <div class="t-cluster t-left">
+        <button class="t-btn" data-hold="left">&lt;</button>
+        <button class="t-btn" data-hold="right">&gt;</button>
+      </div>
+      <div class="t-cluster t-right">
+        <div class="t-row">
+          <button class="t-btn sm" data-tap="2">HORN</button>
+          <button class="t-btn sm" data-tap="1">HIT</button>
+          <button class="t-btn sm" data-tap="0">CAR</button>
+        </div>
+        <div class="t-row">
+          <button class="t-btn sm" data-hold="drift">DRIFT</button>
+          <button class="t-btn brk" data-hold="brake">BRK</button>
+          <button class="t-btn gas" data-hold="gas">GAS</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="controls">
+      <b>WASD</b> Drive/Move &nbsp;|&nbsp; <b>F</b> Car &nbsp;|&nbsp; <b>TAB</b> Weapon &nbsp;|&nbsp; <b>SPACE</b> Attack/Drift &nbsp;|&nbsp; <b>U</b> Radio &nbsp;|&nbsp; <b>ESC</b> Menu
+    </div>
+  </div>
+  <script>
+    var statusEl = document.getElementById('status');
+    var barEl = document.getElementById('bar');
+    var loaderEl = document.getElementById('loader');
+    var touchHud = document.getElementById('touchHud');
+    var touchToggle = document.getElementById('touchToggle');
+    var wasmReady = false;
+
+    var held = { left: false, right: false, gas: false, brake: false, drift: false };
+
+    function pushTouchAxes() {
+      if (!wasmReady || typeof Module.ccall !== 'function') return;
+      var fwd = (held.gas ? 1 : 0) - (held.brake ? 1 : 0);
+      var steer = (held.left ? 1 : 0) - (held.right ? 1 : 0);
+      var hb = held.drift ? 1 : 0;
+      try {
+        Module.ccall('SetTouchAxes', null, ['number', 'number', 'number'], [fwd, steer, hb]);
+      } catch (e) {}
+    }
+
+    function tapTouchBtn(id) {
+      if (!wasmReady || typeof Module.ccall !== 'function') return;
+      try {
+        Module.ccall('TriggerTouchButton', null, ['number'], [id]);
+      } catch (e) {}
+    }
+
+    function unlockWebAudio() {
+      try {
+        if (window.miniaudio) {
+          if (typeof window.miniaudio.unlock === 'function') {
+            window.miniaudio.unlock();
+          }
+          if (Array.isArray(window.miniaudio.devices)) {
+            for (var i = 0; i < window.miniaudio.devices.length; i++) {
+              var d = window.miniaudio.devices[i];
+              if (d && d.webaudio && d.webaudio.state === 'suspended') {
+                d.webaudio.resume().catch(function() {});
+              }
+            }
+          }
+        }
+      } catch (e) {}
+    }
+    ['pointerdown', 'mousedown', 'touchstart', 'touchend', 'click', 'keydown'].forEach(function(evt) {
+      window.addEventListener(evt, unlockWebAudio, { passive: true, capture: true });
+    });
+
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
+      touchHud.classList.add('visible');
+    }
+    touchToggle.addEventListener('click', function() {
+      unlockWebAudio();
+      touchHud.classList.toggle('visible');
+    });
+
+    document.querySelectorAll('[data-hold]').forEach(function(btn) {
+      var key = btn.getAttribute('data-hold');
+      var onDown = function(e) {
+        e.preventDefault();
+        held[key] = true;
+        btn.classList.add('active');
+        pushTouchAxes();
+      };
+      var onUp = function(e) {
+        e.preventDefault();
+        held[key] = false;
+        btn.classList.remove('active');
+        pushTouchAxes();
+      };
+      btn.addEventListener('pointerdown', onDown);
+      btn.addEventListener('pointerup', onUp);
+      btn.addEventListener('pointercancel', onUp);
+      btn.addEventListener('pointerleave', onUp);
+    });
+
+    document.querySelectorAll('[data-tap]').forEach(function(btn) {
+      var id = parseInt(btn.getAttribute('data-tap'), 10);
+      btn.addEventListener('pointerdown', function(e) {
+        e.preventDefault();
+        btn.classList.add('active');
+        tapTouchBtn(id);
+      });
+      var clear = function() { btn.classList.remove('active'); };
+      btn.addEventListener('pointerup', clear);
+      btn.addEventListener('pointercancel', clear);
+      btn.addEventListener('pointerleave', clear);
+    });
+
+    var Module = {
+      canvas: (function() {
+        var c = document.getElementById('canvas');
+        c.addEventListener('webglcontextlost', function(e) {
+          alert('WebGL2 context lost. Reload page to resume.');
+          e.preventDefault();
+        }, false);
+        return c;
+      })(),
+      onRuntimeInitialized: function() {
+        wasmReady = true;
+      },
+      setStatus: function(text) {
+        if (!text) {
+          barEl.style.width = '100%';
+          loaderEl.classList.add('hidden');
+          return;
+        }
+        statusEl.textContent = text;
+        var m = text.match(/([^(]+)\((\d+(\.\d+)?)\/(\d+)\)/);
+        if (m) {
+          var pct = Math.min(100, Math.max(8, Math.round((parseFloat(m[2]) / parseFloat(m[4])) * 100)));
+          barEl.style.width = pct + '%';
+        }
+      },
+      monitorRunDependencies: function(left) {
+        if (left === 0) {
+          barEl.style.width = '100%';
+          setTimeout(function() { loaderEl.classList.add('hidden'); }, 250);
+        }
+      }
+    };
+  </script>
+  {{{ SCRIPT }}}
+</body>
+</html>

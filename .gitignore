@@ -1,0 +1,14 @@
+# Build directories
+build/
+build-web/
+cmake-build-*/
+_site/
+docs/
+
+# IDE & local runtime artifacts
+.idea/
+.vscode/
+skills/
+ktm_save.dat
+/*.png
+.DS_Store
