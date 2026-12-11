@@ -27,97 +27,231 @@ def export_glb(mb, path, roughness=0.45, metallic=0.22):
 def build_bijulibazar_arc_bridge():
     """
     Iconic Bijulibazar Dhobi Khola Network Arch Bridge (Nepal's first network arch bridge).
-    Spans 52m along local X (-26..+26), covering both dual carriageways (Z = -11.8..+11.8).
-    Four crisp white-and-sky-blue parabolic steel arches (outer + twin inner arches) with
-    crisscrossed diagonal network hanger cables and white concrete parapets & abutments.
+    Spans 52m along local X (-26..+26), covering both dual carriageways (Z = -12.6..+12.6).
+    Features 32-segment crisp white-and-sky-blue parabolic steel box arches, dense crisscrossing
+    diagonal network hanger cables with anchor sockets, full under-deck concrete box-girder soffit
+    & transverse I-beams, deep pointed-cutwater river piers & flared wing-wall abutments plunging
+    into Dhobi Khola, open see-through steel balustrades, yellow-black Kathmandu kerbs, and
+    glowing emissive cobra-head bridge streetlamps + architectural night arch accents!
     """
     mb = MeshBuilder()
 
-    ARCH_BLUE   = (42, 118, 188)
-    ARCH_WHITE  = (236, 240, 244)
-    CABLE_STEEL = (176, 186, 198)
-    CONCRETE    = (196, 194, 188)
-    DARK_CONC   = (132, 134, 138)
-    YELLOW_CURB = (236, 192, 42)
-    RAIL_DARK   = (48, 56, 66)
+    ARCH_BLUE    = (36, 122, 204)
+    ARCH_BLUE_DK = (26, 86, 152)
+    ARCH_WHITE   = (242, 245, 248)
+    CABLE_STEEL  = (186, 198, 212)
+    SOCKET_DARK  = (54, 62, 74)
+    CONCRETE     = (204, 200, 192)
+    CONC_WARM    = (184, 178, 168)
+    DARK_CONC    = (124, 128, 134)
+    SOFFIT_CONC  = (146, 150, 156)
+    STEEL_GIRDER = (72, 82, 94)
+    YELLOW_CURB  = (242, 196, 38)
+    BLACK_CURB   = (38, 42, 48)
+    RAIL_DARK    = (46, 54, 64)
+    LAMP_GLOW    = (255, 224, 148, 165)  # Vertex alpha < 0.85 -> HDR emissive bloom at night!
+    ARCH_GLOW    = (128, 208, 255, 175)  # Subtle night architectural sky-blue arch accent glow!
 
     span = 52.0
     half_span = span * 0.5
-    arch_rise = 10.2
-    deck_y = 0.28
+    arch_rise = 10.6
+    deck_y = 0.14   # Road asphalt sits around local y = +0.12; walkways & girders frame it cleanly
 
-    # End abutments & river piers below water level
-    for sx in (-half_span, half_span):
-        mb.add_box(sx, -0.6, 0.0, 2.8, 2.0, 24.4, DARK_CONC)
-        # Retaining wing walls
-        for sz in (-12.0, 12.0):
-            mb.add_box(sx, 0.75, sz, 3.6, 1.8, 0.9, CONCRETE)
+    # -------------------------------------------------------------------------
+    # 1. Under-Deck Structural Box-Girder Soffit & Transverse Steel Floor Beams
+    #    (kept strictly below y = +0.02 so road asphalt never Z-fights!)
+    # -------------------------------------------------------------------------
+    mb.add_box(0.0, -0.36, 0.0, span + 1.2, 0.68, 24.4, SOFFIT_CONC)
+    # Chamfered outer fascia cornices along both bridge edges
+    for sz in (-12.35, 12.35):
+        mb.add_box(0.0, -0.18, sz, span + 1.6, 0.56, 0.55, CONCRETE)
+        mb.add_box(0.0, -0.52, sz * 0.96, span + 1.2, 0.24, 0.45, DARK_CONC)
+    # Longitudinal heavy steel I-girders beneath carriageways
+    for gz in (-10.8, -6.0, -1.15, 1.15, 6.0, 10.8):
+        mb.add_box(0.0, -0.82, gz, span + 0.6, 0.34, 0.44, STEEL_GIRDER)
+    # Transverse steel cross-girders every 4m underneath the deck
+    for ix in range(-6, 7):
+        gx = ix * 4.0
+        mb.add_box(gx, -0.78, 0.0, 0.28, 0.32, 23.6, STEEL_GIRDER)
 
-    # Outer pedestrian walkways + concrete side parapets + steel handrails (z = +-11.6)
-    for sz in (-11.6, 11.6):
-        mb.add_box(0.0, deck_y + 0.14, sz, span + 1.6, 0.28, 1.45, CONCRETE)
-        outer_z = sz + (0.68 if sz > 0 else -0.68)
-        mb.add_box(0.0, deck_y + 0.62, outer_z, span + 1.2, 0.95, 0.28, ARCH_WHITE)
-        mb.add_box(0.0, deck_y + 1.18, outer_z, span + 1.2, 0.10, 0.14, ARCH_BLUE)
-        # Kerb edge facing roadway
-        inner_z = sz - (0.65 if sz > 0 else -0.65)
-        mb.add_box(0.0, deck_y + 0.18, inner_z, span, 0.26, 0.22, YELLOW_CURB)
+    # -------------------------------------------------------------------------
+    # 2. Deep Flared Concrete Abutments, Stepped Wing Walls & Cutwater River Piers
+    #    (plunging down to y = -3.85m so they anchor firmly below Dhobi Khola!)
+    # -------------------------------------------------------------------------
+    pier_bot = -3.85
+    pier_top = -0.68
+    pier_h = pier_top - pier_bot
+    pier_cy = 0.5 * (pier_bot + pier_top)
 
-    # Central raised divider between the twin Bijulibazar arch spans
-    mb.add_box(0.0, deck_y + 0.24, 0.0, span, 0.48, 2.0, CONCRETE)
-    mb.add_box(0.0, deck_y + 0.52, 0.0, span, 0.12, 2.1, YELLOW_CURB)
+    for sx_sign in (-1.0, 1.0):
+        sx = sx_sign * half_span
+        # Main concrete abutment wall + upper bearing seat
+        mb.add_box(sx + sx_sign * 0.6, pier_cy, 0.0, 3.2, pier_h, 25.4, DARK_CONC)
+        mb.add_box(sx + sx_sign * 0.5, -0.45, 0.0, 3.6, 0.55, 25.8, CONCRETE)
+        # Flared concrete retaining wing walls & decorative corner bridge pylons with glowing caps
+        for sz_sign in (-1.0, 1.0):
+            sz = sz_sign * 12.25
+            mb.add_box(sx + sx_sign * 2.2, 0.15, sz + sz_sign * 0.35, 4.4, 2.2, 0.85, CONCRETE)
+            mb.add_box(sx + sx_sign * 3.8, -0.45, sz + sz_sign * 0.45, 2.4, 1.4, 0.80, CONC_WARM)
+            # Architectural corner gateway pylon
+            px = sx + sx_sign * 0.35
+            pz = sz + sz_sign * 0.18
+            mb.add_box(px, deck_y + 1.05, pz, 1.15, 2.1, 1.15, CONCRETE)
+            mb.add_box(px, deck_y + 2.18, pz, 1.32, 0.22, 1.32, ARCH_BLUE)
+            mb.add_box(px, deck_y + 2.52, pz, 0.58, 0.46, 0.58, LAMP_GLOW)
+            mb.add_box(px, deck_y + 2.82, pz, 0.72, 0.12, 0.72, RAIL_DARK)
 
-    # Four parabolic network arches: outer north/south + inner twin ribs framing both carriageways
-    arch_z_list = (-10.8, -1.1, 1.1, 10.8)
-    arch_segs = 18
+        # Steel expansion joint plates at both bridge approaches
+        mb.add_box(sx, 0.13, -6.0, 0.42, 0.05, 8.8, SOCKET_DARK)
+        mb.add_box(sx, 0.13,  6.0, 0.42, 0.05, 8.8, SOCKET_DARK)
+
+    # Twin hydrodynamic cutwater river piers + hammerhead pier caps in Dhobi Khola
+    for px in (-13.0, 13.0):
+        # Continuous concrete hammerhead pier cap supporting all longitudinal girders
+        mb.add_box(px, -1.02, 0.0, 1.75, 0.58, 23.6, CONCRETE)
+        mb.add_box(px, -0.74, 0.0, 1.95, 0.16, 23.8, CONC_WARM)
+        # Three sturdy cutwater columns per bent
+        for pz in (-8.2, 0.0, 8.2):
+            # Main pier shaft
+            mb.add_box(px, 0.5 * (pier_bot - 1.25), pz, 1.45, (-1.25 - pier_bot), 3.2, DARK_CONC)
+            # Pointed upstream & downstream cutwater noses (45-deg diamond wedges via stepped tapers)
+            for nz_sign in (-1.0, 1.0):
+                mb.add_box(px, 0.5 * (pier_bot - 1.25), pz + nz_sign * 1.85, 1.05, (-1.25 - pier_bot), 0.75, DARK_CONC)
+                mb.add_box(px, 0.5 * (pier_bot - 1.25), pz + nz_sign * 2.35, 0.58, (-1.25 - pier_bot), 0.55, CONC_WARM)
+                # Sloped ice/debris breaker cap on cutwater nose
+                mb.add_box(px, -1.22, pz + nz_sign * 2.05, 0.96, 0.22, 1.05, CONCRETE)
+            # Wet darkened waterline collar band near Dhobi Khola surface (local y ~ -1.7)
+            mb.add_box(px, -1.72, pz, 1.54, 0.48, 3.32, (86, 92, 96))
+
+    # -------------------------------------------------------------------------
+    # 3. Outer Pedestrian Walkways, Yellow-Black Kerbs & Open See-Through Steel Balustrades
+    # -------------------------------------------------------------------------
+    curb_segs = 26
+    curb_len = span / curb_segs
+    for sz_sign in (-1.0, 1.0):
+        sz = sz_sign * 11.75
+        # Raised concrete pedestrian footpath
+        mb.add_box(0.0, deck_y + 0.14, sz, span + 1.8, 0.28, 1.65, CONCRETE)
+        # Alternating yellow-and-black Kathmandu safety curb blocks facing roadway
+        inner_z = sz - sz_sign * 0.78
+        for ci in range(curb_segs):
+            cx = -half_span + (ci + 0.5) * curb_len
+            ccol = YELLOW_CURB if (ci % 2 == 0) else BLACK_CURB
+            mb.add_box(cx, deck_y + 0.18, inner_z, curb_len * 0.98, 0.26, 0.24, ccol)
+
+        # Open see-through architectural steel balustrade along outer river edge!
+        outer_z = sz + sz_sign * 0.72
+        # Low concrete crash plinth (34cm) so river remains clearly visible above it
+        mb.add_box(0.0, deck_y + 0.42, outer_z, span + 1.0, 0.34, 0.28, ARCH_WHITE)
+        # Double horizontal steel rails + bright sky-blue top handrail
+        mb.add_box(0.0, deck_y + 0.86, outer_z, span + 0.8, 0.06, 0.08, RAIL_DARK)
+        mb.add_box(0.0, deck_y + 1.16, outer_z, span + 0.8, 0.06, 0.08, RAIL_DARK)
+        mb.add_box(0.0, deck_y + 1.32, outer_z, span + 1.0, 0.11, 0.15, ARCH_BLUE)
+        # Crisp vertical steel balustrade stanchions every 1.3m
+        n_posts = 40
+        for pi in range(n_posts + 1):
+            px = -half_span + span * (pi / n_posts)
+            is_heavy = (pi % 4 == 0)
+            pw = 0.11 if is_heavy else 0.06
+            pcol = ARCH_WHITE if is_heavy else RAIL_DARK
+            mb.add_box(px, deck_y + 0.92, outer_z, pw, 0.82, pw, pcol)
+
+    # -------------------------------------------------------------------------
+    # 4. Central Raised Median Divider + Yellow-Black Safety Chevron Noses
+    # -------------------------------------------------------------------------
+    mb.add_box(0.0, deck_y + 0.24, 0.0, span - 0.6, 0.48, 2.25, CONCRETE)
+    for ci in range(curb_segs):
+        cx = -half_span + (ci + 0.5) * curb_len
+        ccol = YELLOW_CURB if (ci % 2 == 0) else BLACK_CURB
+        mb.add_box(cx, deck_y + 0.22, -1.16, curb_len * 0.98, 0.30, 0.14, ccol)
+        mb.add_box(cx, deck_y + 0.22,  1.16, curb_len * 0.98, 0.30, 0.14, ccol)
+    # Central crash-cushion noses at both ends
+    for sx_sign in (-1.0, 1.0):
+        nx = sx_sign * (half_span + 0.25)
+        mb.add_box(nx, deck_y + 0.30, 0.0, 1.2, 0.56, 1.55, YELLOW_CURB)
+        mb.add_box(nx + sx_sign * 0.45, deck_y + 0.32, 0.0, 0.35, 0.52, 1.15, BLACK_CURB)
+
+    # -------------------------------------------------------------------------
+    # 5. Four Smooth 32-Segment Twin-Flange Parabolic Network Arches + Dense Cables
+    # -------------------------------------------------------------------------
+    arch_z_list = (-10.8, -1.15, 1.15, 10.8)
+    arch_segs = 32
 
     def arch_y(x):
         u = x / half_span
-        return deck_y + 0.45 + arch_rise * (1.0 - u * u)
+        return deck_y + 0.52 + arch_rise * (1.0 - u * u)
 
     for az in arch_z_list:
-        # Steel tie girder along deck
-        mb.add_box(0.0, deck_y + 0.40, az, span + 0.8, 0.52, 0.52, ARCH_BLUE)
-        # Parabolic main arch rib (thick steel box rib in crisp white + blue top flange)
+        # Heavy steel tie-girder along deck with white web & blue top/bottom flanges
+        mb.add_box(0.0, deck_y + 0.46, az, span + 1.0, 0.58, 0.56, ARCH_BLUE)
+        mb.add_box(0.0, deck_y + 0.46, az, span + 0.8, 0.32, 0.62, ARCH_WHITE)
+
+        # Heavy springing gusset blocks at arch-to-deck joints
+        for sx_sign in (-1.0, 1.0):
+            mb.add_box(sx_sign * (half_span - 0.5), deck_y + 0.95, az, 2.2, 1.15, 0.84, ARCH_BLUE_DK)
+
+        # Smooth 32-segment parabolic steel box rib (crisp white core + vibrant Nepal sky-blue upper flange + subtle night glow strip!)
         pts = []
         for i in range(arch_segs + 1):
             x = -half_span + span * (i / arch_segs)
             pts.append((x, arch_y(x), az))
         for i in range(arch_segs):
-            mb.add_beam(pts[i], pts[i + 1], 0.62, ARCH_WHITE)
-            p0t = (pts[i][0], pts[i][1] + 0.30, az)
-            p1t = (pts[i + 1][0], pts[i + 1][1] + 0.30, az)
-            mb.add_beam(p0t, p1t, 0.26, ARCH_BLUE)
+            p0, p1 = pts[i], pts[i + 1]
+            mb.add_beam(p0, p1, 0.68, ARCH_WHITE)
+            mb.add_beam((p0[0], p0[1] + 0.34, az), (p1[0], p1[1] + 0.34, az), 0.32, ARCH_BLUE)
+            mb.add_beam((p0[0], p0[1] - 0.30, az), (p1[0], p1[1] - 0.30, az), 0.24, ARCH_BLUE_DK)
+            # Architectural night uplight LED ribbon tucked along inner arch soffit!
+            if 3 <= i <= arch_segs - 4 and (i % 2 == 0):
+                mb.add_beam((p0[0], p0[1] - 0.40, az), (p1[0], p1[1] - 0.40, az), 0.12, ARCH_GLOW)
 
-        # Signature crisscrossing inclined NETWORK hanger cables!
-        n_hangers = 11
+        # Dense signature crisscrossing inclined NETWORK hanger cables + steel anchor sockets!
+        n_hangers = 15
         for k in range(1, n_hangers):
             t_top = k / n_hangers
             x_top = -half_span + span * t_top
             y_top = arch_y(x_top)
-            # Forward-inclined & backward-inclined crossing cables
-            for shift in (-5.2, 5.2):
-                x_bot = max(-half_span + 1.8, min(half_span - 1.8, x_top + shift))
-                mb.add_beam((x_top, y_top - 0.18, az), (x_bot, deck_y + 0.45, az), 0.08, CABLE_STEEL)
+            # Upper cable anchor collar on arch soffit
+            mb.add_box(x_top, y_top - 0.34, az, 0.30, 0.24, 0.46, SOCKET_DARK)
+            for shift in (-5.4, 5.4):
+                x_bot = max(-half_span + 1.6, min(half_span - 1.6, x_top + shift))
+                mb.add_beam((x_top, y_top - 0.24, az), (x_bot, deck_y + 0.56, az), 0.085, CABLE_STEEL)
+                # Lower anchor socket on tie girder
+                mb.add_box(x_bot, deck_y + 0.78, az, 0.22, 0.22, 0.34, SOCKET_DARK)
 
-    # Overhead K-bracing struts connecting each carriageway's pair of arches (high clearance > 7.5m!)
-    for pair_z0, pair_z1 in ((-10.8, -1.1), (1.1, 10.8)):
-        for x_brace in (-11.0, -5.5, 0.0, 5.5, 11.0):
-            yb = arch_y(x_brace)
-            if yb > 7.6:
-                mb.add_beam((x_brace, yb, pair_z0), (x_brace, yb, pair_z1), 0.34, ARCH_BLUE)
-        # Diagonal wind bracing near crown
-        for x0, x1 in ((-5.5, 0.0), (0.0, 5.5)):
+    # -------------------------------------------------------------------------
+    # 6. Overhead Portal Struts & Crown X-Bracing (high clearance > 7.6m for buses/trucks!)
+    # -------------------------------------------------------------------------
+    for pair_z0, pair_z1 in ((-10.8, -1.15), (1.15, 10.8)):
+        brace_xs = (-13.5, -9.0, -4.5, 0.0, 4.5, 9.0, 13.5)
+        for xb in brace_xs:
+            yb = arch_y(xb)
+            if yb > 7.5:
+                mb.add_beam((xb, yb, pair_z0), (xb, yb, pair_z1), 0.38, ARCH_BLUE)
+                mb.add_beam((xb, yb + 0.22, pair_z0), (xb, yb + 0.22, pair_z1), 0.18, ARCH_WHITE)
+        for x0, x1 in ((-9.0, -4.5), (-4.5, 0.0), (0.0, 4.5), (4.5, 9.0)):
             y0, y1 = arch_y(x0), arch_y(x1)
-            mb.add_beam((x0, y0, pair_z0), (x1, y1, pair_z1), 0.20, ARCH_WHITE)
-            mb.add_beam((x0, y0, pair_z1), (x1, y1, pair_z0), 0.20, ARCH_WHITE)
+            mb.add_beam((x0, y0, pair_z0), (x1, y1, pair_z1), 0.22, ARCH_WHITE)
+            mb.add_beam((x0, y0, pair_z1), (x1, y1, pair_z0), 0.22, ARCH_WHITE)
+    # Short twin-rib connector struts tying the two inner arches together near crown
+    for xb in (-10.0, -5.0, 0.0, 5.0, 10.0):
+        yb = arch_y(xb)
+        mb.add_beam((xb, yb, -1.15), (xb, yb, 1.15), 0.26, ARCH_BLUE)
 
-    # Bridge lamp posts on the outer walkways
-    for lx in (-18.0, 0.0, 18.0):
-        for sz in (-11.7, 11.7):
-            mb.add_box(lx, deck_y + 3.2, sz, 0.16, 5.6, 0.16, RAIL_DARK)
-            arm_dir = -1.0 if sz > 0 else 1.0
-            mb.add_box(lx, deck_y + 5.9, sz + arm_dir * 0.75, 0.14, 0.12, 1.5, RAIL_DARK)
+    # -------------------------------------------------------------------------
+    # 7. Cobra-Head Curved Bridge Streetlamps with Glowing Warm-Gold Emissive Globes!
+    # -------------------------------------------------------------------------
+    for lx in (-20.0, -10.0, 0.0, 10.0, 20.0):
+        for sz_sign in (-1.0, 1.0):
+            sz = sz_sign * 12.15
+            # Tapered lamp mast + base flange
+            mb.add_box(lx, deck_y + 0.42, sz, 0.34, 0.24, 0.34, SOCKET_DARK)
+            mb.add_beam((lx, deck_y + 0.45, sz), (lx, deck_y + 6.05, sz), 0.16, RAIL_DARK)
+            # Swept cobra-head outreach arm over roadway
+            arm_z = sz - sz_sign * 1.45
+            mb.add_beam((lx, deck_y + 5.95, sz), (lx, deck_y + 6.38, arm_z), 0.11, RAIL_DARK)
+            # Luminaire hood + bright glowing warm-gold LED lens (blooms at night!)
+            mb.add_box(lx, deck_y + 6.42, arm_z - sz_sign * 0.18, 0.38, 0.14, 0.72, RAIL_DARK)
+            mb.add_box(lx, deck_y + 6.28, arm_z - sz_sign * 0.18, 0.34, 0.16, 0.64, LAMP_GLOW)
 
     return mb
 

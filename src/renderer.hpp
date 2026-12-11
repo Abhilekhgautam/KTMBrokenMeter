@@ -12,7 +12,7 @@ struct DynamicPointLight {
 
 class WorldRenderer {
 public:
-    static constexpr int kShadowRes = 1024;
+    static constexpr int kShadowRes = 2048;
     static constexpr int kMaxLights = 8;
 
     bool Init(int screenW, int screenH);
@@ -23,6 +23,12 @@ public:
 
     // Assigns our real-time PBR + shadow + wet-reflection shader to every material on a Model
     void ApplyWorldShader(Model& model) const;
+
+    // Assigns our dedicated animated river & pond water shader to every material on a Model
+    void ApplyWaterShader(Model& model) const;
+
+    // Binds the active shadow map texture to waterShader_ before drawing water chunks
+    void BindWaterShadowMap() const;
 
     // Updates dynamic sun/moon arc, day/sunset/night atmosphere, monsoon wetness & point lights
     void UpdateFrame(const Camera3D& cam, Vector2 focusPos, float timeSec,
@@ -56,6 +62,7 @@ public:
     void DrawLitSphere(Vector3 pos, float radius, Color col) const;
 
     const Shader& GetWorldShader() const { return worldShader_; }
+    const Shader& GetWaterShader() const { return waterShader_; }
     float GetLoadSheddingBlend() const { return loadSheddingBlend_; }
     float GetNightFactor() const { return nightFactor_; }
     float GetRainWetness() const { return rainWetness_; }
@@ -64,6 +71,7 @@ public:
 
 private:
     Shader worldShader_{};
+    Shader waterShader_{};
     Shader skyShader_{};
     Shader bloomShader_{};
     Shader postShader_{};
@@ -103,6 +111,30 @@ private:
     int locLightPosRange_ = -1;
     int locLightColorInt_ = -1;
 
+    // Dedicated water shader uniform locations
+    int locWaterShadowMap_ = -1;
+    int locWaterShadowRes_ = -1;
+    int locWaterShadowQuality_ = -1;
+    int locWaterLightVP_ = -1;
+    int locWaterViewPos_ = -1;
+    int locWaterSunDir_ = -1;
+    int locWaterSunColor_ = -1;
+    int locWaterSkyAmbient_ = -1;
+    int locWaterGroundAmbient_ = -1;
+    int locWaterSkyHorizon_ = -1;
+    int locWaterFogColor_ = -1;
+    int locWaterFogSunColor_ = -1;
+    int locWaterFogDensity_ = -1;
+    int locWaterTime_ = -1;
+    int locWaterDayFactor_ = -1;
+    int locWaterSunsetFactor_ = -1;
+    int locWaterNightFactor_ = -1;
+    int locWaterLoadShedding_ = -1;
+    int locWaterRainWetness_ = -1;
+    int locWaterNumLights_ = -1;
+    int locWaterLightPosRange_ = -1;
+    int locWaterLightColorInt_ = -1;
+
     // Sky shader uniform locations
     int locSkySunDir_ = -1;
     int locSkyTime_ = -1;
@@ -117,6 +149,7 @@ private:
     // Post-process uniform locations
     int locPostBloomTex_ = -1;
     int locPostBloomTexel_ = -1;
+    int locPostSceneTexel_ = -1;
     int locPostBloomEnabled_ = -1;
     int locPostNightFactor_ = -1;
     int locPostLoadShedding_ = -1;

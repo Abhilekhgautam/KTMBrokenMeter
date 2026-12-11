@@ -15,7 +15,8 @@ void DrawCharacter3D(const CityMap& city, const GameAssets& assets,
                      float punchAnim, float hitFlash, bool isPlayer,
                      bool shadowOnly = false, bool updateAnim = true,
                      bool downed = false,
-                     PlayerWeapon equippedWeapon = PlayerWeapon::Fists);
+                     PlayerWeapon equippedWeapon = PlayerWeapon::Fists,
+                     bool onFlyover = false);
 void DrawNPCs3D(const WorldState& world, const CityMap& city, const GameAssets& assets,
                 const WorldRenderer& renderer, bool shadowOnly = false);
 void DrawBloodDecals3D(const WorldState& world, const CityMap& city);

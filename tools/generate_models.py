@@ -978,119 +978,123 @@ def build_civil_hospital(path):
 
 
 def build_singha_durbar(path):
-    """Singha Durbar — Grand White Neoclassical Rana Palace & Courtyard."""
+    """Singha Durbar — Monumental Multi-Courtyard White Neoclassical Rana Palace & Main West Gate."""
     b = GlbBuilder()
     white = (0.95, 0.94, 0.91)
     ivory = (0.87, 0.85, 0.80)
+    cream = (0.91, 0.89, 0.84)
     sage_roof = (0.34, 0.48, 0.42)
     window = (0.14, 0.20, 0.28)
     warm_glow = (1.0, 0.84, 0.50)
     gold = (0.96, 0.78, 0.22)
     lawn = (0.24, 0.48, 0.22)
+    water = (0.18, 0.56, 0.66)
 
-    # Grand palace courtyard garden plinth & royal driveway
-    b.add_box((0.0, 0.25, 0.0), (88.0, 0.5, 68.0), lawn)
-    b.add_box((0.0, 0.38, 12.0), (16.0, 0.3, 40.0), ivory)
+    # Grand palace ceremonial courtyard plinth, royal driveway & front reflecting fountain
+    b.add_box((0.0, 0.22, -32.0), (118.0, 0.44, 126.0), lawn)
+    b.add_box((0.0, 0.34, 12.0), (18.0, 0.26, 40.0), ivory)
+    b.add_box((0.0, 0.34, -48.0), (84.0, 0.26, 54.0), cream)  # Inner Chok stone courtyard paving
+    b.add_box((0.0, 0.36, -48.0), (56.0, 0.28, 34.0), lawn)   # Inner Chok formal quadrangle lawn
+    # Front circular royal reflecting fountain between West Gate & Corinthian portico
+    b.add_cylinder((0.0, 0.52, 13.5), 6.2, 6.4, 0.55, 20, ivory)
+    b.add_cylinder((0.0, 0.62, 13.5), 5.3, 5.3, 0.36, 20, water)
+    b.add_cylinder((0.0, 1.35, 13.5), 1.1, 0.55, 1.5, 12, white)
+    b.add_sphere((0.0, 2.25, 13.5), 0.45, 0.45, 0.45, 6, 8, gold)
 
-    # Main grand neoclassical central palace hall (long symmetrical white facade)
-    b.add_box((0.0, 7.5, -14.0), (74.0, 14.5, 18.0), white)
-    b.add_box((0.0, 14.8, -14.0), (75.6, 0.75, 19.6), ivory)  # Classical cornice band
-    # Flanking symmetrical U-shaped palace wings framing the front lawn
-    b.add_box((-31.0, 6.5, 6.0), (14.0, 12.5, 30.0), white)
-    b.add_box((31.0, 6.5, 6.0), (14.0, 12.5, 30.0), white)
-    b.add_box((-31.0, 12.9, 6.0), (15.2, 0.65, 31.2), ivory)
-    b.add_box((31.0, 12.9, 6.0), (15.2, 0.65, 31.2), ivory)
+    # 1. Monumental 108m-wide White Neoclassical Main Palace Front Facade (Belaiti Baithak)
+    b.add_box((0.0, 8.0, -14.0), (108.0, 15.6, 20.0), white)
+    b.add_box((0.0, 15.9, -14.0), (110.0, 0.85, 21.8), ivory)  # Classical entablature & cornice
+    b.add_box((0.0, 17.5, -14.0), (110.5, 3.6, 22.0), sage_roof, taper_top_x=0.90, taper_top_z=0.62)
 
-    # Classical warm-lit arched window rows along main facade & flanking wings!
-    for wx in range(-30, 31, 6):
+    # 2. Symmetrical Projecting Front U-Wings framing the front ceremonial lawn
+    for sx in (-46.0, 46.0):
+        b.add_box((sx, 7.0, 6.0), (16.0, 13.6, 30.0), white)
+        b.add_box((sx, 14.0, 6.0), (17.2, 0.70, 31.4), ivory)
+        b.add_box((sx, 15.4, 6.0), (17.5, 2.8, 31.8), sage_roof, taper_top_x=0.66, taper_top_z=0.90)
+        # Corner classical pavilions on front wing tips
+        b.add_box((sx, 17.2, 18.0), (13.0, 2.4, 10.0), sage_roof, taper_top_x=0.35, taper_top_z=0.35)
+        b.add_cylinder((sx, 19.2, 18.0), 0.32, 0.08, 1.9, 8, gold, emissive=0.75)
+
+    # 3. Grand Inner Courtyard Quadrangle Wings (extending deep eastward into the 39ha estate to z = -88!)
+    for sx in (-46.0, 46.0):
+        b.add_box((sx, 6.8, -48.0), (16.0, 13.2, 56.0), white)
+        b.add_box((sx, 13.6, -48.0), (17.2, 0.68, 57.4), ivory)
+        b.add_box((sx, 15.0, -48.0), (17.5, 2.8, 58.0), sage_roof, taper_top_x=0.65, taper_top_z=0.92)
+    # Rear State Secretariat Hall closing the grand inner quadrangle (z = -82)
+    b.add_box((0.0, 7.2, -82.0), (108.0, 14.0, 18.0), white)
+    b.add_box((0.0, 14.4, -82.0), (109.6, 0.72, 19.6), ivory)
+    b.add_box((0.0, 15.9, -82.0), (110.0, 3.1, 20.0), sage_roof, taper_top_x=0.90, taper_top_z=0.62)
+    # Rear central pediment & cupola dome facing East Avenue toward Anamnagar East Gate!
+    b.add_box((0.0, 14.6, -92.5), (22.0, 2.6, 5.5), ivory, taper_top_x=0.18, taper_top_z=0.65)
+    b.add_cylinder((0.0, 18.8, -82.0), 5.0, 4.4, 3.2, 14, white)
+    b.add_cylinder((0.0, 21.8, -82.0), 4.4, 0.8, 2.8, 14, sage_roof)
+    b.add_cylinder((0.0, 24.4, -82.0), 0.36, 0.08, 2.4, 8, gold, emissive=0.85)
+
+    # Classical warm-lit arched window rows along the monumental 108m facade & wings!
+    for wx in range(-48, 49, 6):
         wcol = warm_glow if (abs(wx) % 12 == 0) else window
         em = 0.80 if (abs(wx) % 12 == 0) else 0.0
-        b.add_box((float(wx), 5.0, -4.88), (2.2, 3.2, 0.25), wcol, emissive=em)
-        b.add_box((float(wx), 10.2, -4.88), (2.2, 3.2, 0.25), warm_glow, emissive=0.78)
-        b.add_box((float(wx), 12.0, -4.80), (2.8, 0.35, 0.35), ivory)  # Window lintel
+        b.add_box((float(wx), 5.2, -3.88), (2.2, 3.3, 0.25), wcol, emissive=em)
+        b.add_box((float(wx), 10.8, -3.88), (2.2, 3.3, 0.25), warm_glow, emissive=0.78)
+        b.add_box((float(wx), 12.7, -3.80), (2.8, 0.35, 0.35), ivory)
+        # Rear facade windows facing East Secretariat Avenue
+        b.add_box((float(wx), 5.2, -91.12), (2.2, 3.0, 0.25), wcol, emissive=em * 0.8)
+        b.add_box((float(wx), 10.4, -91.12), (2.2, 3.0, 0.25), window)
     for wz in (-4, 4, 12, 18):
-        for sx in (-23.9, 23.9):
-            b.add_box((sx, 5.2, float(wz)), (0.25, 2.8, 2.2), warm_glow, emissive=0.76)
-            b.add_box((sx, 9.6, float(wz)), (0.25, 2.8, 2.2), window)
+        for sx in (-37.9, 37.9):
+            b.add_box((sx, 5.4, float(wz)), (0.25, 2.9, 2.2), warm_glow, emissive=0.76)
+            b.add_box((sx, 10.0, float(wz)), (0.25, 2.9, 2.2), window)
+    for wz in range(-70, -24, 10):
+        for sx in (-54.12, 54.12):
+            b.add_box((sx, 5.2, float(wz)), (0.25, 2.9, 2.2), warm_glow, emissive=0.65)
+            b.add_box((sx, 9.8, float(wz)), (0.25, 2.9, 2.2), window)
 
-    # Iconic projecting central Corinthian colonnade portico + pediment + white cupola dome
-    b.add_box((0.0, 14.2, -1.5), (22.0, 1.8, 8.5), white)
-    b.add_box((0.0, 16.4, -1.5), (20.0, 2.8, 7.5), ivory, taper_top_x=0.12, taper_top_z=0.65)
-    for cx in (-8.5, -5.0, -1.8, 1.8, 5.0, 8.5):
-        b.add_cylinder((cx, 7.2, 1.6), 0.56, 0.46, 13.4, 10, white)
-        b.add_box((cx, 0.75, 1.6), (1.3, 0.7, 1.3), ivory)  # Column plinth
-        b.add_box((cx, 13.5, 1.6), (1.3, 0.6, 1.3), ivory)  # Column capital
+    # Iconic projecting central Corinthian colonnade portico + grand pediment + towering central cupola dome
+    b.add_box((0.0, 15.2, -0.5), (26.0, 1.9, 9.5), white)
+    b.add_box((0.0, 17.6, -0.5), (23.5, 3.1, 8.2), ivory, taper_top_x=0.12, taper_top_z=0.65)
+    for cx in (-10.5, -7.0, -3.5, 0.0, 3.5, 7.0, 10.5):
+        b.add_cylinder((cx, 7.6, 3.0), 0.60, 0.48, 14.4, 10, white)
+        b.add_box((cx, 0.78, 3.0), (1.38, 0.72, 1.38), ivory)
+        b.add_box((cx, 14.5, 3.0), (1.38, 0.62, 1.38), ivory)
 
-    # Sage-green hipped neoclassical roofs + grand central cupola dome
-    b.add_box((0.0, 16.2, -14.0), (76.0, 3.2, 20.0), sage_roof, taper_top_x=0.88, taper_top_z=0.62)
-    b.add_box((-31.0, 14.0, 6.0), (15.5, 2.6, 31.5), sage_roof, taper_top_x=0.65, taper_top_z=0.90)
-    b.add_box((31.0, 14.0, 6.0), (15.5, 2.6, 31.5), sage_roof, taper_top_x=0.65, taper_top_z=0.90)
-    b.add_cylinder((0.0, 19.6, -13.0), 6.2, 5.6, 4.2, 16, white)
-    b.add_cylinder((0.0, 23.4, -13.0), 5.6, 0.9, 3.8, 16, sage_roof)
-    b.add_cylinder((0.0, 26.6, -13.0), 0.45, 0.08, 3.0, 10, gold, emissive=0.95)
+    b.add_cylinder((0.0, 21.4, -13.0), 7.2, 6.4, 4.8, 16, white)
+    b.add_cylinder((0.0, 25.8, -13.0), 6.4, 1.0, 4.4, 16, sage_roof)
+    b.add_cylinder((0.0, 29.6, -13.0), 0.50, 0.08, 3.6, 10, gold, emissive=0.95)
 
-    # Iconic white Singha Durbar Main Gate Archway at front (+Z) with golden gate lanterns
-    b.add_box((-9.0, 4.2, 31.0), (4.5, 8.4, 3.2), white)
-    b.add_box((9.0, 4.2, 31.0), (4.5, 8.4, 3.2), white)
-    b.add_box((0.0, 8.8, 31.0), (24.0, 2.4, 3.6), white)
-    b.add_box((0.0, 10.6, 31.0), (12.0, 1.6, 3.2), ivory, taper_top_x=0.45)
-    # Royal golden emblem pediment crest on archway
-    b.add_box((0.0, 9.2, 32.85), (4.2, 1.35, 0.25), gold, emissive=0.45)
+    # Iconic white Singha Durbar Main West Gate Archway at front (+Z = 31.0, exact Singha Durbar Chowk alignment!)
+    b.add_box((-9.0, 4.4, 31.0), (4.6, 8.8, 3.4), white)
+    b.add_box((9.0, 4.4, 31.0), (4.6, 8.8, 3.4), white)
+    b.add_box((0.0, 9.2, 31.0), (24.5, 2.5, 3.8), white)
+    b.add_box((0.0, 11.1, 31.0), (12.8, 1.7, 3.4), ivory, taper_top_x=0.45)
+    b.add_box((0.0, 9.6, 32.95), (4.6, 1.45, 0.26), gold, emissive=0.45)
     for gx in (-9.0, 9.0):
-        b.add_sphere((gx, 9.2, 32.8), 0.55, 0.55, 0.55, 6, 8, warm_glow, emissive=0.95)
+        b.add_sphere((gx, 9.6, 32.9), 0.58, 0.58, 0.58, 6, 8, warm_glow, emissive=0.95)
 
-    # Full Historic Whitewashed Rana Perimeter Compound Boundary Wall + Black Wrought-Iron Fence!
+    # Short front wing wall stubs joining seamlessly to the full 38.6-hectare Singha Durbar compound perimeter wall!
     iron = (0.14, 0.16, 0.19)
     crimson = (0.78, 0.10, 0.16)
     army_green = (0.18, 0.30, 0.20)
     warn_red = (0.86, 0.16, 0.14)
     warn_yellow = (0.94, 0.76, 0.16)
 
-    def add_compound_wall_x(x0, x1, z_pos):
+    def add_gate_wing(x0, x1, z_pos):
         length = abs(x1 - x0)
         cx = 0.5 * (x0 + x1)
-        # Solid whitewashed masonry lower wall + cream stone coping
         b.add_box((cx, 1.25, z_pos), (length, 2.5, 0.85), white)
         b.add_box((cx, 2.58, z_pos), (length + 0.2, 0.24, 1.05), ivory)
-        # Black wrought-iron upper security rails + vertical spear pickets
         b.add_box((cx, 3.72, z_pos), (length, 0.12, 0.12), iron)
         b.add_box((cx, 2.92, z_pos), (length, 0.10, 0.10), iron)
         n_pickets = max(4, int(length / 1.5))
         for k in range(n_pickets + 1):
             px = x0 + (x1 - x0) * (k / float(n_pickets))
             b.add_box((px, 3.30, z_pos), (0.09, 1.25, 0.09), iron)
-        # Ornate white classical boundary pillars with golden finial orbs every ~11m
-        n_pil = max(2, int(length / 11.0))
-        for k in range(n_pil + 1):
-            px = x0 + (x1 - x0) * (k / float(n_pil))
+        for px in (x0, x1):
             b.add_box((px, 2.05, z_pos), (1.15, 4.1, 1.15), white)
             b.add_box((px, 4.20, z_pos), (1.32, 0.26, 1.32), ivory)
             b.add_sphere((px, 4.58, z_pos), 0.30, 0.30, 0.30, 5, 8, gold)
 
-    def add_compound_wall_z(x_pos, z0, z1):
-        length = abs(z1 - z0)
-        cz = 0.5 * (z0 + z1)
-        b.add_box((x_pos, 1.25, cz), (0.85, 2.5, length), white)
-        b.add_box((x_pos, 2.58, cz), (1.05, 0.24, length + 0.2), ivory)
-        b.add_box((x_pos, 3.72, cz), (0.12, 0.12, length), iron)
-        b.add_box((x_pos, 2.92, cz), (0.10, 0.10, length), iron)
-        n_pickets = max(4, int(length / 1.6))
-        for k in range(n_pickets + 1):
-            pz = z0 + (z1 - z0) * (k / float(n_pickets))
-            b.add_box((x_pos, 3.30, pz), (0.09, 1.25, 0.09), iron)
-        n_pil = max(2, int(length / 11.0))
-        for k in range(n_pil + 1):
-            pz = z0 + (z1 - z0) * (k / float(n_pil))
-            b.add_box((x_pos, 2.05, pz), (1.15, 4.1, 1.15), white)
-            b.add_box((x_pos, 4.20, pz), (1.32, 0.26, 1.32), ivory)
-            b.add_sphere((x_pos, 4.58, pz), 0.30, 0.30, 0.30, 5, 8, gold)
-
-    # Enclose all 4 sides of the Singha Durbar Compound!
-    add_compound_wall_x(-44.0, -11.2, 31.2)   # Front-left wall up to Main Gate
-    add_compound_wall_x( 11.2,  44.0, 31.2)   # Front-right wall up to Main Gate
-    add_compound_wall_x(-44.0,  44.0, -33.6)  # Rear (North) perimeter wall
-    add_compound_wall_z(-44.0, -33.6,  31.2)  # West perimeter wall
-    add_compound_wall_z( 44.0, -33.6,  31.2)  # East perimeter wall
+    add_gate_wing(-19.5, -11.2, 31.2)
+    add_gate_wing( 11.2,  19.5, 31.2)
 
     # Twin Nepal Army / Police Security Sentry Booths right outside the Singha Durbar Main Gate!
     for sx in (-13.6, 13.6):
@@ -1105,7 +1109,6 @@ def build_singha_durbar(path):
     for bx in (-5.6, -2.8, 0.0, 2.8, 5.6):
         b.add_cylinder((bx, 0.45, 35.2), 0.24, 0.22, 0.90, 8, iron)
         b.add_cylinder((bx, 0.72, 35.2), 0.25, 0.25, 0.18, 8, warn_yellow)
-    # Left & right red/white striped barrier arms
     for side in (-1.0, 1.0):
         b.add_box((side * 6.8, 0.65, 33.4), (0.55, 1.3, 0.55), warn_red)
         for seg in range(5):
@@ -1117,7 +1120,6 @@ def build_singha_durbar(path):
     for fx in (-10.8, 10.8):
         b.add_cylinder((fx, 5.5, 33.6), 0.12, 0.07, 11.0, 8, ivory)
         b.add_sphere((fx, 11.1, 33.6), 0.20, 0.20, 0.20, 5, 6, gold)
-        # Double-pennant crimson Nepali flag
         b.add_tri((fx + 0.10, 10.8, 33.6), (fx + 0.10, 9.65, 33.6), (fx + 2.05, 9.65, 33.6), crimson)
         b.add_tri((fx + 0.10, 9.65, 33.6), (fx + 0.10, 10.8, 33.6), (fx + 2.05, 9.65, 33.6), crimson)
         b.add_tri((fx + 0.10, 9.85, 33.6), (fx + 0.10, 8.55, 33.6), (fx + 2.30, 8.55, 33.6), crimson)
@@ -1127,9 +1129,9 @@ def build_singha_durbar(path):
 
 
 def build_narayanhiti_palace(path):
-    """Narayanhiti Palace Museum at the north end of Durbar Marg."""
+    """Narayanhiti Royal Palace Museum — Monumental Sprawling Modernist-Pagoda Complex at north end of Durbar Marg."""
     b = GlbBuilder()
-    cream = (0.91, 0.87, 0.79)
+    cream = (0.92, 0.88, 0.80)
     sandstone = (0.76, 0.65, 0.50)
     bronze_wood = (0.34, 0.22, 0.14)
     copper_roof = (0.46, 0.30, 0.20)
@@ -1138,39 +1140,60 @@ def build_narayanhiti_palace(path):
     red_carpet = (0.76, 0.14, 0.16)
     lawn = (0.26, 0.50, 0.24)
 
-    # Royal forecourt plinth & sweeping crimson ceremonial staircase
-    b.add_box((0.0, 0.3, 0.0), (80.0, 0.6, 62.0), lawn)
-    b.add_box((0.0, 1.1, 4.0), (58.0, 1.6, 36.0), sandstone)
-    b.add_box((0.0, 0.95, 24.0), (14.0, 1.3, 12.0), red_carpet)
-    for lx in (-9.5, 9.5):
-        b.add_cylinder((lx, 2.1, 28.0), 0.36, 0.28, 1.8, 8, sandstone)
-        b.add_sphere((lx, 3.2, 28.0), 0.42, 0.42, 0.42, 6, 8, warm_lit, emissive=0.95)
+    # Monumental raised royal terrace plinth, sweeping ceremonial staircase & grand plaza
+    b.add_box((0.0, 0.28, -8.0), (144.0, 0.56, 98.0), lawn)
+    b.add_box((0.0, 1.15, 2.0), (118.0, 1.7, 46.0), sandstone)
+    b.add_box((0.0, 0.95, 29.0), (18.0, 1.35, 14.0), red_carpet)
+    for lx in (-12.5, 12.5):
+        b.add_cylinder((lx, 2.2, 33.5), 0.42, 0.32, 2.1, 8, sandstone)
+        b.add_sphere((lx, 3.5, 33.5), 0.48, 0.48, 0.48, 6, 8, warm_lit, emissive=0.95)
 
-    # Broad horizontal modernist palace wings (distinctive cantilevered Nepali concrete slabs)
-    b.add_box((0.0, 6.2, -2.0), (62.0, 8.8, 26.0), cream)
-    b.add_box((0.0, 11.2, -2.0), (65.0, 1.3, 29.0), copper_roof, taper_top_x=0.94, taper_top_z=0.92)
-    # Recessed bronze veranda screens + warm royal interior gallery lighting
-    b.add_box((0.0, 6.2, 11.1), (56.0, 6.4, 0.4), bronze_wood)
-    for wx in range(-22, 23, 8):
-        b.add_box((float(wx), 6.2, 11.24), (3.2, 4.8, 0.2), warm_lit, emissive=0.78)
-    for cx in range(-26, 27, 4):
-        b.add_box((float(cx), 6.2, 11.48), (0.75, 8.2, 0.85), cream)
+    # 1. Broad Central Modernist Palace Hall (68m wide cantilevered Nepali slabs)
+    b.add_box((0.0, 6.8, -2.0), (68.0, 10.0, 28.0), cream)
+    b.add_box((0.0, 12.4, -2.0), (72.0, 1.5, 31.5), copper_roof, taper_top_x=0.94, taper_top_z=0.92)
+    # Recessed bronze veranda screens + warm royal interior gallery lighting + crisp colonnade fins
+    b.add_box((0.0, 6.8, 12.1), (62.0, 7.2, 0.42), bronze_wood)
+    for wx in range(-24, 25, 8):
+        b.add_box((float(wx), 6.8, 12.26), (3.4, 5.2, 0.22), warm_lit, emissive=0.78)
+    for cx in range(-30, 31, 4):
+        b.add_box((float(cx), 6.8, 12.52), (0.78, 9.2, 0.90), cream)
 
-    # Iconic tall stepped pagoda-inspired central Narayanhiti Tower!
-    b.add_box((0.0, 16.5, -4.0), (18.0, 10.0, 18.0), cream)
-    b.add_box((0.0, 16.5, 5.1), (11.0, 5.2, 0.25), warm_lit, emissive=0.80)
-    b.add_box((0.0, 22.0, -4.0), (22.0, 2.2, 22.0), copper_roof, taper_top_x=0.72, taper_top_z=0.72)
-    b.add_box((0.0, 26.2, -4.0), (13.0, 6.8, 13.0), sandstone)
-    b.add_box((0.0, 26.2, 2.6), (7.5, 3.6, 0.22), warm_lit, emissive=0.80)
-    b.add_box((0.0, 30.2, -4.0), (16.5, 2.2, 16.5), copper_roof, taper_top_x=0.62, taper_top_z=0.62)
-    b.add_box((0.0, 33.4, -4.0), (8.5, 4.4, 8.5), bronze_wood)
-    b.add_box((0.0, 36.8, -4.0), (10.5, 2.6, 10.5), gold, taper_top_x=0.18, taper_top_z=0.18)
-    b.add_cylinder((0.0, 40.0, -4.0), 0.55, 0.08, 4.2, 12, gold, emissive=0.95)
+    # 2. Sweeping East & West Royal Ceremonial Wings (bringing total front span to 128m!)
+    for sx in (-48.0, 48.0):
+        b.add_box((sx, 5.8, -4.0), (32.0, 8.2, 24.0), cream)
+        b.add_box((sx, 10.4, -4.0), (35.5, 1.3, 27.0), copper_roof, taper_top_x=0.92, taper_top_z=0.90)
+        b.add_box((sx, 5.8, 8.1), (26.0, 5.6, 0.38), bronze_wood)
+        for wx in (-8.0, 0.0, 8.0):
+            b.add_box((sx + wx, 5.8, 8.26), (3.2, 4.2, 0.20), warm_lit, emissive=0.72)
+        for cx in range(-12, 13, 4):
+            b.add_box((sx + float(cx), 5.8, 8.50), (0.68, 7.6, 0.78), cream)
+        # Forward-stepping royal garden pavilions at the far ends of the wings
+        b.add_box((sx + (10.0 if sx > 0 else -10.0), 5.2, 10.0), (14.0, 7.2, 14.0), sandstone)
+        b.add_box((sx + (10.0 if sx > 0 else -10.0), 9.4, 10.0), (16.8, 1.4, 16.8), copper_roof, taper_top_x=0.68, taper_top_z=0.68)
 
-    # Grand entrance porte-cochere
-    b.add_box((0.0, 6.8, 16.5), (16.0, 1.2, 9.5), copper_roof)
-    for px in (-6.8, -2.4, 2.4, 6.8):
-        b.add_cylinder((px, 3.8, 20.0), 0.44, 0.42, 6.0, 10, sandstone)
+    # 3. Rear Royal State Banquet & Tribhuvan Sadan Courtyard Wings (extending back to z = -46!)
+    for sx in (-44.0, 44.0):
+        b.add_box((sx, 5.4, -30.0), (18.0, 7.6, 30.0), cream)
+        b.add_box((sx, 9.7, -30.0), (20.2, 1.25, 32.0), copper_roof, taper_top_x=0.88, taper_top_z=0.92)
+    b.add_box((0.0, 5.8, -44.0), (96.0, 8.2, 16.0), cream)
+    b.add_box((0.0, 10.4, -44.0), (99.0, 1.35, 18.2), copper_roof, taper_top_x=0.94, taper_top_z=0.86)
+    b.add_box((0.0, 5.8, -52.1), (78.0, 5.2, 0.36), bronze_wood)
+
+    # 4. Iconic Tall Stepped Pagoda-Inspired Central Narayanhiti Tower (rising to 45m!)
+    b.add_box((0.0, 18.2, -4.0), (20.5, 11.2, 20.5), cream)
+    b.add_box((0.0, 18.2, 6.35), (12.5, 5.8, 0.25), warm_lit, emissive=0.80)
+    b.add_box((0.0, 24.4, -4.0), (25.0, 2.4, 25.0), copper_roof, taper_top_x=0.72, taper_top_z=0.72)
+    b.add_box((0.0, 29.0, -4.0), (14.8, 7.6, 14.8), sandstone)
+    b.add_box((0.0, 29.0, 3.50), (8.6, 4.0, 0.24), warm_lit, emissive=0.80)
+    b.add_box((0.0, 33.4, -4.0), (18.8, 2.4, 18.8), copper_roof, taper_top_x=0.62, taper_top_z=0.62)
+    b.add_box((0.0, 37.0, -4.0), (9.6, 5.0, 9.6), bronze_wood)
+    b.add_box((0.0, 40.8, -4.0), (12.0, 2.9, 12.0), gold, taper_top_x=0.18, taper_top_z=0.18)
+    b.add_cylinder((0.0, 44.5, -4.0), 0.62, 0.08, 4.8, 12, gold, emissive=0.95)
+
+    # 5. Grand Entrance Porte-Cochere
+    b.add_box((0.0, 7.4, 19.0), (20.0, 1.35, 11.5), copper_roof)
+    for px in (-8.4, -2.8, 2.8, 8.4):
+        b.add_cylinder((px, 4.1, 23.2), 0.48, 0.45, 6.6, 10, sandstone)
 
     b.save_glb(path)
 

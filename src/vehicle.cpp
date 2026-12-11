@@ -108,10 +108,20 @@ bool TryPlaceTrafficOnNearbyRoad(Vehicle& v, const WorldState& world, const City
 
         int ri = cache.indices[ci];
         const auto& r = roads[ri];
-        if (r.name == "TIA Airport Access Boulevard" &&
-            v.type != VehicleType::MarutiTaxi && v.type != VehicleType::PulsarBike) {
-            continue;
+        const bool isTiaRoad = (r.name == "TIA Airport Access Boulevard" ||
+                                r.name == "TIA Domestic Terminal Avenue" ||
+                                r.name == "TIA Air Cargo & Customs Road");
+        if (isTiaRoad) {
+            if (world.intro.active) continue;
+            if (v.type != VehicleType::MarutiTaxi && v.type != VehicleType::PulsarBike &&
+                v.type != VehicleType::Scooter && v.type != VehicleType::Microbus &&
+                v.type != VehicleType::ThugSUV) {
+                continue;
+            }
         }
+        const bool isTwoWheeler = (v.type == VehicleType::PulsarBike || v.type == VehicleType::Scooter);
+        const float minSpacing = isTwoWheeler ? 7.2f : (v.type == VehicleType::SafaTempo ? 10.5f : 14.5f);
+
         for (int pi = 0; pi + 1 < static_cast<int>(r.points.size()); ++pi) {
             Vector2 a = r.points[pi];
             Vector2 b = r.points[pi + 1];
@@ -120,9 +130,9 @@ bool TryPlaceTrafficOnNearbyRoad(Vehicle& v, const WorldState& world, const City
             float segLen = std::hypot(dx, dz);
             if (segLen < 8.0f) continue;
 
-            float t = static_cast<float>(GetRandomValue(20, 80)) * 0.01f;
+            float t = static_cast<float>(GetRandomValue(15, 85)) * 0.01f;
             Vector2 basePos{a.x + dx * t, a.y + dz * t};
-            if (r.name == "TIA Airport Access Boulevard" &&
+            if (isTiaRoad &&
                 std::hypot(basePos.x - 2264.0f, basePos.y + 920.0f) < 48.0f) {
                 continue;
             }
@@ -133,7 +143,14 @@ bool TryPlaceTrafficOnNearbyRoad(Vehicle& v, const WorldState& world, const City
             float ux = (dx / segLen) * static_cast<float>(dir);
             float uz = (dz / segLen) * static_cast<float>(dir);
             Vector2 lane = NepalLeftLaneOffset(ux, uz, r.width);
+            // Two-wheelers naturally weave slightly left or right inside the Kathmandu lane
+            if (isTwoWheeler) {
+                float latJ = (static_cast<float>(GetRandomValue(-10, 10)) * 0.09f);
+                lane.x += uz * latJ;
+                lane.y -= ux * latJ;
+            }
             Vector2 spawnPos{basePos.x + lane.x, basePos.y + lane.y};
+            if (city.IsPointInWater(spawnPos, 0.85f)) continue;
 
             // Verify clear spacing from all other active vehicles
             bool crowded = false;
@@ -141,7 +158,14 @@ bool TryPlaceTrafficOnNearbyRoad(Vehicle& v, const WorldState& world, const City
                 if (vi == excludeIdx) continue;
                 float vd = std::hypot(world.vehicles[vi].pos.x - spawnPos.x,
                                       world.vehicles[vi].pos.y - spawnPos.y);
-                if (vd < 13.5f) {
+                float reqDist = minSpacing;
+                if (world.vehicles[vi].type == VehicleType::SajhaBus ||
+                    world.vehicles[vi].type == VehicleType::NepalYatayat ||
+                    world.vehicles[vi].type == VehicleType::GoldenBus ||
+                    world.vehicles[vi].type == VehicleType::RiddhiSiddhiBus) {
+                    reqDist = std::max(reqDist, 13.0f);
+                }
+                if (vd < reqDist) {
                     crowded = true;
                     break;
                 }
@@ -170,7 +194,9 @@ bool TryPlaceTrafficOnNearbyRoad(Vehicle& v, const WorldState& world, const City
     v.speed = std::min(v.maxSpeed * 0.65f, 8.5f + static_cast<float>(GetRandomValue(0, 35)) * 0.1f);
     v.lateralVel = 0.0f;
     v.stuckTimer = 0.0f;
-    city.ResolveCircleCollision(v.pos, v.width * 0.56f);
+    v.onFlyover = false;
+    city.UpdateFlyoverLayer(v.pos, v.onFlyover);
+    city.ResolveCircleCollision(v.pos, v.width * 0.56f, nullptr, v.onFlyover);
     return true;
 }
 
@@ -259,8 +285,12 @@ float GetVehicleMass(VehicleType type) {
         case VehicleType::PoliceJeep:
         case VehicleType::ThugSUV:
             return 1.85f;
+        case VehicleType::SafaTempo:
+            return 0.88f;
         case VehicleType::PulsarBike:
             return 0.38f;
+        case VehicleType::Scooter:
+            return 0.32f;
         case VehicleType::MarutiTaxi:
         default:
             return 1.0f;
@@ -470,6 +500,32 @@ Vehicle CreateVehicle(VehicleType type, Vector2 pos, float heading) {
             v.secondaryColor = Color{28, 84, 168, 255};
             v.label = "Riddhi Siddhi Bus";
             break;
+
+        case VehicleType::SafaTempo:
+            v.length = 3.25f;
+            v.width = 1.42f;
+            v.height = 1.92f;
+            v.maxSpeed = 17.5f;
+            v.accel = 11.5f;
+            v.turnRate = 3.10f;
+            v.health = v.maxHealth = 95.0f;
+            v.primaryColor = Color{240, 242, 245, 255};
+            v.secondaryColor = Color{24, 112, 198, 255};
+            v.label = "Safa Tempo (EV)";
+            break;
+
+        case VehicleType::Scooter:
+            v.length = 1.92f;
+            v.width = 0.78f;
+            v.height = 1.48f;
+            v.maxSpeed = 24.5f;
+            v.accel = 19.5f;
+            v.turnRate = 3.90f;
+            v.health = v.maxHealth = 72.0f;
+            v.primaryColor = Color{208, 38, 46, 255};
+            v.secondaryColor = Color{36, 38, 44, 255};
+            v.label = "Kathmandu Scooter";
+            break;
     }
     return v;
 }
@@ -500,14 +556,14 @@ void SpawnInitialVehicles(WorldState& world, const CityMap& city) {
         world.vehicles.push_back(gateVan);
     }
 
-    // Parked Nepal Police Security Patrol Van stationed outside Singha Durbar Main Gate!
+    // Parked Nepal Police Security Patrol Van stationed outside Singha Durbar Main West Gate!
     if (city.HasLandmark("singha_durbar")) {
         Vector2 sd = city.GetLandmarkPos("singha_durbar");
-        float yawRad = -8.0f * DEG2RAD;
+        float yawRad = -101.47f * DEG2RAD;
         float c = std::cos(yawRad), s = std::sin(yawRad);
-        Vector2 vanPos{sd.x + (-22.0f * 1.05f) * c + (40.5f * 1.05f) * s,
-                       sd.y - (-22.0f * 1.05f) * s + (40.5f * 1.05f) * c};
-        Vehicle sdVan = CreateVehicle(VehicleType::PoliceJeep, vanPos, 1.35f);
+        Vector2 vanPos{sd.x + (-19.0f * 1.05f) * c + (38.0f * 1.05f) * s,
+                       sd.y - (-19.0f * 1.05f) * s + (38.0f * 1.05f) * c};
+        Vehicle sdVan = CreateVehicle(VehicleType::PoliceJeep, vanPos, yawRad + PI * 0.5f);
         sdVan.isAI = false;
         sdVan.isPolice = true;
         city.ResolveCircleCollision(sdVan.pos, sdVan.width * 0.56f);
@@ -518,54 +574,129 @@ void SpawnInitialVehicles(WorldState& world, const CityMap& city) {
     Vector2 civilRoad = city.FindNearestRoadPoint(city.GetLandmarkPos("civil_hospital"), true);
     world.vehicles.push_back(CreateVehicle(VehicleType::WaterTanker, civilRoad, -1.5f));
 
-    // Parked Microbus at Maitighar Mandala
+    // Parked Safa Tempo & Scooter at Maitighar / Thapathali / Pulchowk corridor!
     Vector2 maitigharRoad = city.FindNearestRoadPoint(city.GetLandmarkPos("maitighar"), true);
     world.vehicles.push_back(CreateVehicle(VehicleType::Microbus, maitigharRoad, 1.57f));
+    if (city.HasLandmark("thapathali")) {
+        Vector2 thapRoad = city.FindNearestRoadPoint(city.GetLandmarkPos("thapathali"), true);
+        world.vehicles.push_back(CreateVehicle(VehicleType::SafaTempo, thapRoad, 0.25f));
+    }
+    if (city.HasLandmark("patan_durbar")) {
+        Vector2 patanRoad = city.FindNearestRoadPoint(city.GetLandmarkPos("patan_durbar"), true);
+        world.vehicles.push_back(CreateVehicle(VehicleType::SafaTempo, patanRoad, -0.45f));
+        world.vehicles.push_back(CreateVehicle(VehicleType::Scooter, {patanRoad.x + 4.5f, patanRoad.y}, 0.2f));
+    }
 
     // Parked Black Scorpio near Durbar Marg / Narayanhiti
     Vector2 durbarRoad = city.FindNearestRoadPoint(city.GetLandmarkPos("durbar_marg"), true);
     world.vehicles.push_back(CreateVehicle(VehicleType::ThugSUV, durbarRoad, 0.0f));
 
-    // Sajan's Garage parked Pulsar near Baneshwor
+    // Sajan's Garage parked Pulsar & Scooter near Baneshwor
     Vector2 garageRoad = city.FindNearestRoadPoint(city.GetLandmarkPos("sajan_garage"), true);
     world.vehicles.push_back(CreateVehicle(VehicleType::PulsarBike, {garageRoad.x + 6.0f, garageRoad.y}, 0.0f));
+    world.vehicles.push_back(CreateVehicle(VehicleType::Scooter, {garageRoad.x - 4.0f, garageRoad.y}, 1.2f));
 
-    // Iconic Kathmandu Bus Fleet cruising Baneshwor Araniko Highway right near Akashe Pul!
-    const struct { VehicleType type; Vector2 hint; float heading; } kHeroBuses[3] = {
-        {VehicleType::SajhaBus,        {-52.0f, 14.2f},  1.32f},
-        {VehicleType::NepalYatayat,    {-28.0f, 24.0f}, -1.32f},
-        {VehicleType::RiddhiSiddhiBus, { 42.0f, 29.0f}, -1.32f},
-    };
-    for (const auto& hb : kHeroBuses) {
-        Vehicle bus = CreateVehicle(hb.type, hb.hint, hb.heading);
-        bus.isAI = true;
-        bus.isTraffic = true;
-        bus.maxSpeed *= 0.56f;
-        int idx = static_cast<int>(world.vehicles.size());
-        if (!TryPlaceTrafficOnNearbyRoad(bus, world, city, hb.hint, {0.97f, 0.25f}, 4.0f, 44.0f, idx)) {
-            bus.pos = city.FindNearestRoadPoint(hb.hint, true);
+    // Crowded Tribhuvan International Airport (TIA) Ground Fleet:
+    if (city.HasLandmark("airport")) {
+        const Vector2 ap = city.GetLandmarkPos("airport");
+        const float rux = 0.382f, ruz = -0.924f;
+        const float rnx = 0.924f, rnz = 0.382f;
+        const Vector2 rwyMid{ap.x + rnx * 145.0f, ap.y + rnz * 145.0f};
+        const float rwyNNE = std::atan2(rux, ruz);
+        const float rwySSW = std::atan2(-rux, -ruz);
+        auto rwyPt = [&](float s, float lat) -> Vector2 {
+            return {rwyMid.x + rux * s + rnx * lat, rwyMid.y + ruz * s + rnz * lat};
+        };
+        auto addAirportParked = [&](VehicleType type, Vector2 pos, float heading, const char* customLabel = nullptr) {
+            Vehicle v = CreateVehicle(type, pos, heading);
+            v.isAI = false;
+            v.isTraffic = false;
+            if (customLabel) v.label = customLabel;
+            city.ResolveCircleCollision(v.pos, v.width * 0.56f);
+            world.vehicles.push_back(v);
+        };
+
+        // 6 Maruti 800 Taxis queued along International Arrivals curb (clear of Bikram's intro path!)
+        for (float s : {-38.0f, -26.0f, -14.0f, 18.0f, 30.0f, 42.0f}) {
+            addAirportParked(VehicleType::MarutiTaxi, rwyPt(s, -171.5f), rwyNNE, "TIA Prepaid Taxi");
         }
-        world.vehicles.push_back(bus);
+
+        // Domestic Terminal drop-off stand: 3 Taxis + 1 Microbus + 2 Pulsar Bikes + 2 Scooters
+        for (float s : {148.0f, 162.0f, 176.0f}) {
+            addAirportParked(VehicleType::MarutiTaxi, rwyPt(s, -176.2f), rwyNNE, "Domestic Terminal Taxi");
+        }
+        addAirportParked(VehicleType::Microbus,   rwyPt(192.0f, -176.2f), rwyNNE, "Domestic Tourist Shuttle");
+        addAirportParked(VehicleType::PulsarBike, rwyPt(204.0f, -175.8f), rwyNNE);
+        addAirportParked(VehicleType::Scooter,    rwyPt(208.0f, -175.8f), rwyNNE);
+        addAirportParked(VehicleType::Scooter,    rwyPt(212.0f, -175.8f), rwyNNE);
+
+        // Boulevard South Bus Bay & Taxi Holding Lot (cleanly south of intro boulevard)
+        addAirportParked(VehicleType::SajhaBus,        {2162.0f, -898.0f}, -PI * 0.5f, "TIA Airport Shuttle Bus");
+        addAirportParked(VehicleType::RiddhiSiddhiBus, {2138.0f, -898.0f}, -PI * 0.5f, "Kathmandu Tourist Coach");
+        addAirportParked(VehicleType::MarutiTaxi,      {2097.0f, -898.0f},  PI,        "TIA Holding Taxi");
+
+        // Boulevard North Visitor Parking Lot & VIP Pickup Bays (cleanly north of intro boulevard)
+        addAirportParked(VehicleType::ThugSUV,  {2163.0f, -950.0f}, 0.0f, "Hotel VIP Scorpio");
+        addAirportParked(VehicleType::ThugSUV,  {2145.0f, -950.0f}, 0.0f, "Airport Pickup SUV");
+        addAirportParked(VehicleType::ThugSUV,  {2115.0f, -950.0f}, 0.0f, "CAAN Official SUV");
+        addAirportParked(VehicleType::Microbus, {2097.0f, -950.0f}, 0.0f, "Thamel Hotel Shuttle");
+
+        // Airport Security Police Patrol Vans (Namaste Gate South Checkpost + International Arrivals North Post)
+        addAirportParked(VehicleType::PoliceJeep, {1974.0f, -912.5f},       -PI * 0.5f, "TIA Security Police Van");
+        addAirportParked(VehicleType::PoliceJeep, rwyPt(52.0f, -175.0f),     rwySSW,    "TIA Arrivals Police Van");
+
+        // Air Cargo & Customs Loading Dock Van
+        addAirportParked(VehicleType::Microbus, rwyPt(-175.0f, -176.5f), rwyNNE, "TIA Air Cargo Van");
+
+        // Airside NOC Aviation Jet-A1 Fuel Tankers parked beside International & Domestic Aprons
+        addAirportParked(VehicleType::WaterTanker, rwyPt(-46.0f, -114.0f), rwyNNE, "NOC Aviation Refueler");
+        addAirportParked(VehicleType::WaterTanker, rwyPt(114.0f, -112.0f), rwyNNE, "NOC Aviation Refueler");
     }
 
-    // 34 Live GTA-Style Streaming Kathmandu Traffic Vehicles (Full Bus Fleet: Sajha, Nepal Yatayat, Golden, Riddhi Siddhi + Taxis, Microbuses, Tankers & Pulsars!)
-    static const VehicleType kTrafficMix[20] = {
-        VehicleType::MarutiTaxi,      VehicleType::SajhaBus,        VehicleType::MarutiTaxi,      VehicleType::Microbus,
-        VehicleType::NepalYatayat,    VehicleType::ThugSUV,         VehicleType::MarutiTaxi,      VehicleType::GoldenBus,
-        VehicleType::MarutiTaxi,      VehicleType::Microbus,        VehicleType::RiddhiSiddhiBus, VehicleType::MarutiTaxi,
-        VehicleType::WaterTanker,     VehicleType::NepalYatayat,    VehicleType::MarutiTaxi,      VehicleType::SajhaBus,
-        VehicleType::Microbus,        VehicleType::GoldenBus,       VehicleType::RiddhiSiddhiBus, VehicleType::ThugSUV,
+    // Authentic Baneshwor-Maitighar-Pulchowk Hero Fleet: majority two-wheelers + Safa Tempos + 1 iconic Sajha Bus!
+    const struct { VehicleType type; Vector2 hint; float heading; } kHeroBaneshwor[7] = {
+        {VehicleType::SafaTempo,  {-46.0f, 15.0f},  1.32f},
+        {VehicleType::SafaTempo,  { 36.0f, 24.0f}, -1.32f},
+        {VehicleType::Scooter,    {-32.0f, 18.0f},  1.32f},
+        {VehicleType::PulsarBike, {-12.0f, 22.0f}, -1.32f},
+        {VehicleType::Scooter,    { 18.0f, 16.0f},  1.32f},
+        {VehicleType::PulsarBike, {-62.0f, 22.0f}, -1.32f},
+        {VehicleType::SajhaBus,   { 78.0f, 28.0f}, -1.32f},
+    };
+    for (const auto& hb : kHeroBaneshwor) {
+        Vehicle hv = CreateVehicle(hb.type, hb.hint, hb.heading);
+        hv.isAI = true;
+        hv.isTraffic = true;
+        hv.maxSpeed *= (hb.type == VehicleType::PulsarBike || hb.type == VehicleType::Scooter) ? 0.62f : 0.56f;
+        int idx = static_cast<int>(world.vehicles.size());
+        if (!TryPlaceTrafficOnNearbyRoad(hv, world, city, hb.hint, {0.97f, 0.25f}, 4.0f, 54.0f, idx)) {
+            hv.pos = city.FindNearestRoadPoint(hb.hint, true);
+        }
+        world.vehicles.push_back(hv);
+    }
+
+    // 50 Live GTA-Style Streaming Kathmandu Traffic Vehicles:
+    // Authentic Kathmandu Baneshwor-Pulchowk mix: ~56% Two-Wheelers (Scooters + Pulsars),
+    // ~14% Safa Tempos, ~16% Taxis/SUVs, and only ~14% Buses/Micros/Tankers!
+    static const VehicleType kTrafficMix[25] = {
+        VehicleType::Scooter,         VehicleType::PulsarBike,      VehicleType::SafaTempo,       VehicleType::Scooter,         VehicleType::MarutiTaxi,
+        VehicleType::PulsarBike,      VehicleType::Scooter,         VehicleType::SajhaBus,        VehicleType::PulsarBike,      VehicleType::SafaTempo,
+        VehicleType::Scooter,         VehicleType::MarutiTaxi,      VehicleType::PulsarBike,      VehicleType::Scooter,         VehicleType::Microbus,
+        VehicleType::PulsarBike,      VehicleType::SafaTempo,       VehicleType::Scooter,         VehicleType::NepalYatayat,    VehicleType::MarutiTaxi,
+        VehicleType::Scooter,         VehicleType::PulsarBike,      VehicleType::ThugSUV,         VehicleType::Scooter,         VehicleType::RiddhiSiddhiBus,
     };
 
-    constexpr int kTrafficCount = 34;
+    constexpr int kTrafficCount = 50;
     for (int t = 0; t < kTrafficCount; ++t) {
-        VehicleType vt = (t == 5 || t == 19) ? VehicleType::PulsarBike : kTrafficMix[t % 20];
+        VehicleType vt = kTrafficMix[t % 25];
+        if (t == 47) vt = VehicleType::GoldenBus;
+        if (t == 49) vt = VehicleType::WaterTanker;
         Vehicle ai = CreateVehicle(vt, baneshworRoad, 0.0f);
         ai.isAI = true;
         ai.isTraffic = true;
-        ai.maxSpeed *= 0.56f;
+        ai.maxSpeed *= (vt == VehicleType::PulsarBike || vt == VehicleType::Scooter) ? 0.62f : 0.56f;
         int newIdx = static_cast<int>(world.vehicles.size());
-        if (TryPlaceTrafficOnNearbyRoad(ai, world, city, baneshworRoad, {-0.97f, -0.25f}, 18.0f, 195.0f, newIdx)) {
+        if (TryPlaceTrafficOnNearbyRoad(ai, world, city, baneshworRoad, {-0.97f, -0.25f}, 14.0f, 205.0f, newIdx)) {
             world.vehicles.push_back(ai);
         }
     }
@@ -600,7 +731,7 @@ void UpdateVehicles(WorldState& world, const CityMap& city, SoundEngine& audio, 
                 v.smokeTimer = v.smashed ? 0.11f : 0.22f;
                 float rx = static_cast<float>(GetRandomValue(-8, 8)) * 0.06f;
                 float rz = static_cast<float>(GetRandomValue(-8, 8)) * 0.06f;
-                float gy = city.GetTerrainHeight(v.pos.x, v.pos.y);
+                float gy = city.GetSurfaceHeight(v.pos.x, v.pos.y, v.onFlyover);
                 Color sc = v.smashed && (GetRandomValue(0, 2) == 0)
                                ? Color{248, 128, 32, 230}
                                : Color{48, 48, 54, 185};
@@ -793,8 +924,8 @@ void UpdateVehicles(WorldState& world, const CityMap& city, SoundEngine& audio, 
         float fwdZ = std::cos(v.heading);
         if (std::abs(v.speed) > 0.4f || std::abs(throttle) > 0.05f) {
             if (std::abs(v.speed) > 0.6f || std::abs(throttle) > 0.05f) {
-                float hFront = city.GetTerrainHeight(v.pos.x + fwdX * 1.8f, v.pos.y + fwdZ * 1.8f);
-                float hBack = city.GetTerrainHeight(v.pos.x - fwdX * 1.8f, v.pos.y - fwdZ * 1.8f);
+                float hFront = city.GetSurfaceHeight(v.pos.x + fwdX * 1.8f, v.pos.y + fwdZ * 1.8f, v.onFlyover);
+                float hBack = city.GetSurfaceHeight(v.pos.x - fwdX * 1.8f, v.pos.y - fwdZ * 1.8f, v.onFlyover);
                 float slopeSin = std::clamp((hFront - hBack) / 3.6f, -0.30f, 0.30f);
                 v.speed -= slopeSin * 6.8f * dt;
             }
@@ -817,7 +948,7 @@ void UpdateVehicles(WorldState& world, const CityMap& city, SoundEngine& audio, 
             if (playerDriven && GetRandomValue(0, 2) == 0) {
                 float rearX = v.pos.x - std::sin(v.heading) * (v.length * 0.42f);
                 float rearZ = v.pos.y - std::cos(v.heading) * (v.length * 0.42f);
-                float rY = city.GetTerrainHeight(rearX, rearZ);
+                float rY = city.GetSurfaceHeight(rearX, rearZ, v.onFlyover);
                 Color puffCol = world.monsoonRain ? Color{178, 202, 224, 155} : Color{198, 192, 182, 155};
                 world.SpawnParticle({rearX, rY + 0.35f, rearZ},
                                     {static_cast<float>(GetRandomValue(-8, 8)) * 0.1f, 1.1f,
@@ -827,7 +958,7 @@ void UpdateVehicles(WorldState& world, const CityMap& city, SoundEngine& audio, 
         } else if (world.monsoonRain && playerDriven && std::abs(v.speed) > 13.0f && GetRandomValue(0, 4) == 0) {
             float rearX = v.pos.x - std::sin(v.heading) * (v.length * 0.45f);
             float rearZ = v.pos.y - std::cos(v.heading) * (v.length * 0.45f);
-            float rY = city.GetTerrainHeight(rearX, rearZ);
+            float rY = city.GetSurfaceHeight(rearX, rearZ, v.onFlyover);
             world.SpawnParticle({rearX, rY + 0.28f, rearZ},
                                 {static_cast<float>(GetRandomValue(-5, 5)) * 0.1f, 0.85f,
                                  static_cast<float>(GetRandomValue(-5, 5)) * 0.1f},
@@ -846,9 +977,24 @@ void UpdateVehicles(WorldState& world, const CityMap& city, SoundEngine& audio, 
         v.pos.x += (fwdX * v.speed + rightX * v.lateralVel) * dt;
         v.pos.y += (fwdZ * v.speed + rightZ * v.lateralVel) * dt;
 
-        // Upgraded 3-Point Longitudinal Hull World Collision (buildings, highway medians, bridge parapets, underpass walls!)
+        // Track 2-level Gwarko Flyover deck entry/exit smoothly before collision resolution
+        city.UpdateFlyoverLayer(v.pos, v.onFlyover);
+
+        // Upgraded 3-Point Longitudinal Hull World Collision nearby; fast 1-circle collision for distant ambient traffic (>70m)
         Vector2 wallNorm{0.0f, 0.0f};
-        if (city.ResolveVehicleHullCollision(v.pos, v.heading, v.length, v.width, wallNorm)) {
+        bool hitWall = false;
+        if (v.isTraffic && !playerDriven) {
+            float pdx = v.pos.x - player.pos.x;
+            float pdz = v.pos.y - player.pos.y;
+            if (pdx * pdx + pdz * pdz > 70.0f * 70.0f) {
+                hitWall = city.ResolveCircleCollision(v.pos, std::max(0.45f, v.width * 0.48f), &wallNorm, v.onFlyover);
+            } else {
+                hitWall = city.ResolveVehicleHullCollision(v.pos, v.heading, v.length, v.width, wallNorm, v.onFlyover);
+            }
+        } else {
+            hitWall = city.ResolveVehicleHullCollision(v.pos, v.heading, v.length, v.width, wallNorm, v.onFlyover);
+        }
+        if (hitWall) {
             float vx = fwdX * v.speed + rightX * v.lateralVel;
             float vz = fwdZ * v.speed + rightZ * v.lateralVel;
             float vDotN = vx * wallNorm.x + vz * wallNorm.y;
@@ -882,7 +1028,7 @@ void UpdateVehicles(WorldState& world, const CityMap& city, SoundEngine& audio, 
                     }
                     Vector2 sparkPt{v.pos.x - wallNorm.x * (v.width * 0.48f),
                                     v.pos.y - wallNorm.y * (v.width * 0.48f)};
-                    float sY = city.GetTerrainHeight(sparkPt.x, sparkPt.y);
+                    float sY = city.GetSurfaceHeight(sparkPt.x, sparkPt.y, v.onFlyover);
                     for (int s = 0; s < 6; ++s) {
                         world.SpawnParticle({sparkPt.x, sY + 0.85f, sparkPt.y},
                                             {wallNorm.x * 3.0f + static_cast<float>(GetRandomValue(-20, 20)) * 0.14f,
@@ -892,6 +1038,23 @@ void UpdateVehicles(WorldState& world, const CityMap& city, SoundEngine& audio, 
                     }
                 }
             }
+        }
+
+        // Deep-water failsafe: no vehicle can ever stay inside a river or pond off a bridge!
+        if (!v.onFlyover && city.IsPointInWater(v.pos, 0.0f)) {
+            if (playerDriven) {
+                float wY = city.GetTerrainHeight(v.pos.x, v.pos.y);
+                for (int s = 0; s < 8; ++s) {
+                    world.SpawnParticle({v.pos.x, wY + 0.45f, v.pos.y},
+                                        {static_cast<float>(GetRandomValue(-24, 24)) * 0.12f,
+                                         static_cast<float>(GetRandomValue(18, 44)) * 0.1f,
+                                         static_cast<float>(GetRandomValue(-24, 24)) * 0.12f},
+                                        0.42f, 0.34f, Color{198, 228, 236, 200});
+                }
+            }
+            v.pos = city.FindNearestRoadPoint(v.pos, true);
+            v.speed = 0.0f;
+            v.lateralVel = 0.0f;
         }
 
         if (playerDriven && v.type == VehicleType::MarutiTaxi && player.meterRunning) {
@@ -906,6 +1069,13 @@ void UpdateVehicles(WorldState& world, const CityMap& city, SoundEngine& audio, 
         for (size_t j = i + 1; j < world.vehicles.size(); ++j) {
             Vehicle& a = world.vehicles[i];
             Vehicle& b = world.vehicles[j];
+
+            // Skip collision between upper-deck Gwarko Flyover vehicles and ground-level underpass vehicles!
+            if (a.onFlyover != b.onFlyover) {
+                float lift = std::max(city.GetFlyoverDeckLift(a.pos.x, a.pos.y),
+                                      city.GetFlyoverDeckLift(b.pos.x, b.pos.y));
+                if (lift > 2.2f) continue;
+            }
 
             Vector2 normal{1.0f, 0.0f};
             float pen = 0.0f;
@@ -985,7 +1155,7 @@ void UpdateVehicles(WorldState& world, const CityMap& city, SoundEngine& audio, 
                 if (world.yango.active && impactSpeed > 5.5f && playerSpd > 1.8f) {
                     world.yango.damagedThisRide = true;
                 }
-                float midY = city.GetTerrainHeight(contactPt.x, contactPt.y);
+                float midY = city.GetSurfaceHeight(contactPt.x, contactPt.y, a.onFlyover || b.onFlyover);
                 int sparkCount = (impactSpeed > 10.0f) ? 11 : 6;
                 for (int s = 0; s < sparkCount; ++s) {
                     world.SpawnParticle({contactPt.x, midY + 0.95f, contactPt.y},
@@ -1006,7 +1176,7 @@ void UpdateVehicles(WorldState& world, const CityMap& city, SoundEngine& audio, 
                         target.smashed = true;
                         audio.PlayExplosion();
                         world.cameraShake = std::max(world.cameraShake, 0.95f);
-                        SpawnExplosionBurst(world, target.pos, city.GetTerrainHeight(target.pos.x, target.pos.y));
+                        SpawnExplosionBurst(world, target.pos, city.GetSurfaceHeight(target.pos.x, target.pos.y, target.onFlyover));
                     }
                 }
             };
@@ -1032,11 +1202,11 @@ void ApplyVehicleTerrainTransform(const Vehicle& v, const CityMap& city, float e
     float rx = std::cos(v.heading);
     float rz = -std::sin(v.heading);
 
-    float hC = city.GetTerrainHeight(v.pos.x, v.pos.y);
-    float hF = city.GetTerrainHeight(v.pos.x + fx * halfL, v.pos.y + fz * halfL);
-    float hB = city.GetTerrainHeight(v.pos.x - fx * halfL, v.pos.y - fz * halfL);
-    float hR = city.GetTerrainHeight(v.pos.x + rx * halfW, v.pos.y + rz * halfW);
-    float hL = city.GetTerrainHeight(v.pos.x - rx * halfW, v.pos.y - rz * halfW);
+    float hC = city.GetSurfaceHeight(v.pos.x, v.pos.y, v.onFlyover);
+    float hF = city.GetSurfaceHeight(v.pos.x + fx * halfL, v.pos.y + fz * halfL, v.onFlyover);
+    float hB = city.GetSurfaceHeight(v.pos.x - fx * halfL, v.pos.y - fz * halfL, v.onFlyover);
+    float hR = city.GetSurfaceHeight(v.pos.x + rx * halfW, v.pos.y + rz * halfW, v.onFlyover);
+    float hL = city.GetSurfaceHeight(v.pos.x - rx * halfW, v.pos.y - rz * halfW, v.onFlyover);
 
     // Pitch: positive X rotation tilts +Z downward in right-handed OpenGL, so nose-up is negative X angle
     float pitchDeg = -std::atan2(hF - hB, 2.0f * halfL) * RAD2DEG;
@@ -1067,12 +1237,14 @@ void DrawNormalizedVehicleModel(const VehicleModelSpec& spec, Color tint) {
 } // namespace
 
 void DrawVehicleShadow3D(const Vehicle& v, const CityMap& city, const GameAssets& /*assets*/) {
+    float hC = city.GetSurfaceHeight(v.pos.x, v.pos.y, v.onFlyover);
     rlPushMatrix();
-    ApplyVehicleTerrainTransform(v, city, 0.0f);
+    rlTranslatef(v.pos.x, hC + 0.24f, v.pos.y);
+    rlRotatef(v.heading * RAD2DEG, 0.0f, 1.0f, 0.0f);
     // Fast 24-tri sculpted chassis + cabin shadow hull (eliminates 60k-tri double-render on UHD 620!)
     float bodyH = v.height * 0.56f;
     DrawCube({0.0f, bodyH * 0.5f + 0.18f, 0.0f}, v.width * 0.94f, bodyH, v.length * 0.94f, WHITE);
-    if (v.type != VehicleType::PulsarBike) {
+    if (v.type != VehicleType::PulsarBike && v.type != VehicleType::Scooter) {
         DrawCube({0.0f, bodyH + v.height * 0.24f, -v.length * 0.04f},
                  v.width * 0.82f, v.height * 0.42f, v.length * 0.54f, WHITE);
     }
@@ -1081,9 +1253,9 @@ void DrawVehicleShadow3D(const Vehicle& v, const CityMap& city, const GameAssets
 
 void DrawVehicle3D(const Vehicle& v, const CityMap& city, const GameAssets& assets,
                    const WorldRenderer& renderer, bool loadShedding, float timeSec) {
-    // Subtle arcade drift lean / bike corner bank + real 3D Kathmandu hill pitch & roll!
+    // Subtle arcade drift lean / two-wheeler corner bank + real 3D Kathmandu hill pitch & roll!
     float leanDeg = std::clamp(v.lateralVel * 1.35f, -11.0f, 11.0f);
-    if (v.type == VehicleType::PulsarBike) {
+    if (v.type == VehicleType::PulsarBike || v.type == VehicleType::Scooter) {
         leanDeg = std::clamp(v.steerAngle * std::abs(v.speed) * 1.5f, -22.0f, 22.0f);
     }
 
@@ -1146,18 +1318,33 @@ void DrawVehicle3D(const Vehicle& v, const CityMap& city, const GameAssets& asse
         }
     }
 
-    // Soft dual volumetric headlight cones (especially atmospheric during Load-Shedding!)
-    if (v.headlightsOn && !v.smashed) {
+    // Soft volumetric headlight cones ONLY at dusk/night, heavy rain, or load-shedding (never in bright midday sun!)
+    float nightF = renderer.GetNightFactor();
+    float rainF = renderer.GetRainWetness();
+    bool showHeadlightBeams = loadShedding || nightF > 0.26f || rainF > 0.38f;
+    if (v.headlightsOn && !v.smashed && showHeadlightBeams) {
         float frontZ = v.length * 0.50f;
-        unsigned char alpha = loadShedding ? 44 : 18;
-        float coneLen = loadShedding ? 11.5f : 5.5f;
-        for (float sx : {-v.width * 0.32f, v.width * 0.32f}) {
+        float beamStrength = loadShedding ? 1.0f : std::max((nightF - 0.24f) / 0.76f, (rainF - 0.35f) * 0.55f);
+        unsigned char alpha = static_cast<unsigned char>(std::clamp(beamStrength * 44.0f, 10.0f, 46.0f));
+        float coneLen = 5.5f + 6.5f * beamStrength;
+        bool singleLamp = (v.type == VehicleType::PulsarBike || v.type == VehicleType::Scooter ||
+                           v.type == VehicleType::SafaTempo);
+        if (singleLamp) {
             DrawTriangle3D(
-                {sx, 0.55f, frontZ},
-                {sx - 1.35f, 0.14f, frontZ + coneLen},
-                {sx + 1.35f, 0.14f, frontZ + coneLen},
-                Color{255, 236, 175, alpha}
+                {0.0f, 0.62f, frontZ},
+                {-0.95f, 0.12f, frontZ + coneLen * 0.78f},
+                { 0.95f, 0.12f, frontZ + coneLen * 0.78f},
+                Color{255, 240, 188, alpha}
             );
+        } else {
+            for (float sx : {-v.width * 0.32f, v.width * 0.32f}) {
+                DrawTriangle3D(
+                    {sx, 0.55f, frontZ},
+                    {sx - 1.35f, 0.14f, frontZ + coneLen},
+                    {sx + 1.35f, 0.14f, frontZ + coneLen},
+                    Color{255, 236, 175, alpha}
+                );
+            }
         }
     }
 

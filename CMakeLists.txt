@@ -41,6 +41,15 @@ add_executable(KTMBrokenMeter
 target_include_directories(KTMBrokenMeter PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(KTMBrokenMeter PRIVATE raylib)
 
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND NOT EMSCRIPTEN)
+    # -Og preserves full GDB/CLion debugging experience while avoiding catastrophic -O0 STL overhead
+    target_compile_options(KTMBrokenMeter PRIVATE
+        $<$<CONFIG:Debug>:-Og>
+        $<$<CONFIG:RelWithDebInfo>:-O2>
+        $<$<CONFIG:Release>:-O3>
+    )
+endif()
+
 if(EMSCRIPTEN)
     set_target_properties(KTMBrokenMeter PROPERTIES SUFFIX ".html")
     target_link_options(KTMBrokenMeter PRIVATE

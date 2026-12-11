@@ -5,6 +5,7 @@
 #include <raylib.h>
 #include <array>
 #include <string>
+#include <vector>
 
 enum class CharacterModelId {
     Bikram = 0, // Hoodie + jeans urban protagonist
@@ -26,6 +27,9 @@ struct CharacterRig {
     float yOffset = 0.0f;
     float yawOffsetDeg = 0.0f;
     bool loaded = false;
+    int lastSkinnedClip = -1;
+    int lastSkinnedFrame = -1;
+    std::vector<Matrix> invBindPose;
 };
 
 struct VehicleModelSpec {
@@ -38,8 +42,8 @@ struct VehicleModelSpec {
 };
 
 struct GameAssets {
-    // 10 real sculpted & textured .glb vehicle models indexed by static_cast<int>(VehicleType)
-    std::array<VehicleModelSpec, 10> vehicles{};
+    // 12 real sculpted & textured .glb vehicle models indexed by static_cast<int>(VehicleType)
+    std::array<VehicleModelSpec, 12> vehicles{};
 
     // 4 real rigged & animated skeletal human character .glb models
     mutable std::array<CharacterRig, static_cast<int>(CharacterModelId::Count)> characters{};
@@ -63,15 +67,31 @@ struct GameAssets {
     Model baneshworTrafficBooth{};
     Model bijulibazarBridge{};
     Model tiaTerminal{};
+    Model tiaDomesticTerminal{};
+    Model tiaHangar{};
+    Model tiaCargoComplex{};
+    Model tiaFireStation{};
+    Model tiaParkingPlaza{};
     Model tiaNamasteGate{};
     Model nepalPlane{};
+    Model domesticPlane{};
+    Model tiaHelicopter{};
     Model kalankiUnderpass{};
     Model sansadGuardBooth{};
+    Model nagpokhariNaga{};
+    Model naxalBhagwati{};
+    Model naxalOfficeChiya{};
+    Model kamalpokhariPavilion{};
+    Model kathmanduFunPark{};
+    Model shahidGate{};
+    Model dashrathStadium{};
+    Model liverpoolCollege{};
 
     // Sculpted street prop .glb models
     Model streetLamp{};
     Model ktmTree{};
     Model bandaBarricade{};
+    Model busStand{};
 
     bool hasSansadBhawan = false;
     bool hasCivilHospital = false;
@@ -91,19 +111,36 @@ struct GameAssets {
     bool hasBaneshworTrafficBooth = false;
     bool hasBijulibazarBridge = false;
     bool hasTiaTerminal = false;
+    bool hasTiaDomesticTerminal = false;
+    bool hasTiaHangar = false;
+    bool hasTiaCargoComplex = false;
+    bool hasTiaFireStation = false;
+    bool hasTiaParkingPlaza = false;
     bool hasTiaNamasteGate = false;
     bool hasNepalPlane = false;
+    bool hasDomesticPlane = false;
+    bool hasTiaHelicopter = false;
     bool hasKalankiUnderpass = false;
     bool hasSansadGuardBooth = false;
+    bool hasNagpokhariNaga = false;
+    bool hasNaxalBhagwati = false;
+    bool hasNaxalOfficeChiya = false;
+    bool hasKamalpokhariPavilion = false;
+    bool hasKathmanduFunPark = false;
+    bool hasShahidGate = false;
+    bool hasDashrathStadium = false;
+    bool hasLiverpoolCollege = false;
     bool hasStreetLamp = false;
     bool hasKtmTree = false;
     bool hasBandaBarricade = false;
+    bool hasBusStand = false;
 
     // High-res mipmapped photographic Poly Haven CC0 + Kathmandu architectural textures
-    Texture2D facadeLitTex{};   // 512x512 Real photo red brick + glowing Kathmandu balconies & windows
-    Texture2D facadeDarkTex{};  // 512x512 Load-shedding photo brick facade (sparse inverter glow)
-    Texture2D shopfrontTex{};   // 512x256 Nepali rolling metal shutters + lit tea/kirana shops
+    Texture2D facadeLitTex{};   // Real photo brick + glowing Kathmandu balconies & windows
+    Texture2D facadeDarkTex{};  // Load-shedding photo brick facade (sparse inverter glow)
+    Texture2D shopfrontTex{};   // Nepali rolling metal shutters + lit tea/kirana shops
     Texture2D roadTex{};        // 1K Poly Haven real weathered photographic asphalt
+    Texture2D sidewalkTex{};    // 512x512 Kathmandu interlocking brick footpath + tactile yellow guide strip
     Texture2D roofTex{};        // 1K Poly Haven real rough plaster/concrete rooftop
     Texture2D groundTex{};      // 1K Poly Haven real urban concrete pavement
     Texture2D billboardTex{};   // 512x512 2x2 Nepali commercial street billboard atlas
@@ -118,3 +155,4 @@ struct GameAssets {
 
 // Exact 4x4 matrix-inverse CPU skinning (fixes Raylib 5.5 non-unit bone scale & normal-translation bugs)
 void SkinCharacterModel(Model& model, const ModelAnimation& anim, int frame);
+void SkinCharacterRig(CharacterRig& rig, int clip, int frame);

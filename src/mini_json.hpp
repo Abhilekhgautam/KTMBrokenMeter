@@ -126,10 +126,38 @@ private:
                     case 'n': out.push_back('\n'); break;
                     case 'r': out.push_back('\r'); break;
                     case 't': out.push_back('\t'); break;
-                    case 'u':
-                        if (pos_ + 4 <= s_.size()) pos_ += 4;
-                        out.push_back('?');
+                    case 'u': {
+                        if (pos_ + 4 <= s_.size()) {
+                            unsigned int cp = 0;
+                            bool okHex = true;
+                            for (int hi = 0; hi < 4; ++hi) {
+                                char hc = s_[pos_ + hi];
+                                cp <<= 4;
+                                if (hc >= '0' && hc <= '9') cp |= static_cast<unsigned int>(hc - '0');
+                                else if (hc >= 'a' && hc <= 'f') cp |= static_cast<unsigned int>(10 + hc - 'a');
+                                else if (hc >= 'A' && hc <= 'F') cp |= static_cast<unsigned int>(10 + hc - 'A');
+                                else { okHex = false; break; }
+                            }
+                            pos_ += 4;
+                            if (okHex) {
+                                if (cp < 0x80u) {
+                                    out.push_back(static_cast<char>(cp));
+                                } else if (cp < 0x800u) {
+                                    out.push_back(static_cast<char>(0xC0u | (cp >> 6)));
+                                    out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
+                                } else {
+                                    out.push_back(static_cast<char>(0xE0u | (cp >> 12)));
+                                    out.push_back(static_cast<char>(0x80u | ((cp >> 6) & 0x3Fu)));
+                                    out.push_back(static_cast<char>(0x80u | (cp & 0x3Fu)));
+                                }
+                            } else {
+                                out.push_back('?');
+                            }
+                        } else {
+                            out.push_back('?');
+                        }
                         break;
+                    }
                     default: out.push_back(e); break;
                 }
             } else {

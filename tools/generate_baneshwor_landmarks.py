@@ -244,112 +244,158 @@ def build_baneshwor_akashe_pul():
     New Baneshwor 38-meter Steel Arch-Truss Overhead Pedestrian Bridge (Akashe Pul).
     Spans along local Z (-19m .. +19m) across the 8-lane Araniko Highway,
     with vehicles passing cleanly underneath along local X!
+    Upgraded with 24-segment bowstring steel arches, barrel-vaulted ribbed polycarbonate canopy,
+    open vertical picket railings, anti-slip yellow stair nosings, under-deck steel cross-ribs,
+    and glowing warm-white LED soffit/stair lights + backlit Ncell/Nabil commercial fascias!
     """
     mb = MeshBuilder()
-    STEEL_BLUE = (46, 118, 184)
-    STEEL_DARK = (54, 62, 74)
-    CONCRETE = (182, 180, 174)
-    DECK_GREY = (124, 128, 134)
-    CANOPY_BLUE = (36, 92, 152)
-    SIGN_PURPLE = (108, 36, 148)  # Iconic Ncell purple overhead bridge fascia!
-    SIGN_GREEN = (24, 128, 68)    # Nabil Bank green commercial banner!
-    SIGN_WHITE = (244, 244, 240)
-    YELLOW_CURB = (238, 194, 42)
+    STEEL_BLUE   = (38, 118, 194)
+    STEEL_BLUE_D = (28, 84, 146)
+    STEEL_WHITE  = (236, 240, 244)
+    STEEL_DARK   = (48, 56, 68)
+    CONCRETE     = (190, 186, 178)
+    DECK_GREY    = (124, 128, 134)
+    CANOPY_BLUE  = (34, 96, 162)
+    SIGN_PURPLE  = (118, 38, 164)
+    SIGN_GREEN   = (24, 136, 72)
+    SIGN_GLOW    = (248, 246, 232, 178)  # Backlit commercial banner lettering at night!
+    LED_GLOW     = (255, 228, 162, 165)  # Warm-white LED underside & stair lighting!
+    YELLOW_CURB  = (242, 196, 40)
+    BLACK_CURB   = (36, 40, 46)
 
     span = 38.0
     half_s = span * 0.5
     deck_y = 6.4       # Full clearance for trucks, water tankers & Sajha buses!
-    deck_w = 3.4
+    deck_w = 3.5
 
     # 1. Twin concrete-and-steel main support piers on North (-Z) and South (+Z) footpaths
     for z_side in (-half_s, half_s):
-        # Striped concrete plinth footing
-        mb.add_box(0.0, 0.45, z_side, 4.2, 0.9, 2.2, CONCRETE)
-        mb.add_box(0.0, 0.16, z_side, 4.35, 0.32, 2.35, YELLOW_CURB)
-        # Twin heavy steel columns rising to deck
-        for x_col in (-1.45, 1.45):
-            mb.add_box(x_col, deck_y * 0.5 + 0.4, z_side, 0.52, deck_y, 0.52, STEEL_BLUE)
-        # Cross brace on pier
-        mb.add_beam((-1.45, 2.2, z_side), (1.45, 5.2, z_side), 0.18, STEEL_DARK)
-        mb.add_beam((1.45, 2.2, z_side), (-1.45, 5.2, z_side), 0.18, STEEL_DARK)
+        # Stepped concrete plinth footing with Kathmandu yellow-black hazard striping
+        mb.add_box(0.0, 0.48, z_side, 4.3, 0.96, 2.25, CONCRETE)
+        for bi in range(-2, 3):
+            bcol = YELLOW_CURB if (bi % 2 == 0) else BLACK_CURB
+            mb.add_box(bi * 0.86, 0.18, z_side, 0.84, 0.36, 2.40, bcol)
+        # Twin heavy steel box columns + gusset brackets rising to deck
+        for x_col in (-1.48, 1.48):
+            mb.add_box(x_col, deck_y * 0.5 + 0.45, z_side, 0.54, deck_y, 0.54, STEEL_BLUE)
+            mb.add_box(x_col, 1.05, z_side, 0.72, 0.24, 0.72, STEEL_DARK)
+            mb.add_box(x_col, deck_y - 0.35, z_side, 0.72, 0.36, 0.72, STEEL_BLUE_D)
+        # Portal X-bracing + mid-transom on pier
+        mb.add_beam((-1.48, 3.6, z_side), (1.48, 3.6, z_side), 0.22, STEEL_BLUE_D)
+        mb.add_beam((-1.48, 1.6, z_side), (1.48, 3.6, z_side), 0.16, STEEL_DARK)
+        mb.add_beam((1.48, 1.6, z_side), (-1.48, 3.6, z_side), 0.16, STEEL_DARK)
+        mb.add_beam((-1.48, 3.6, z_side), (1.48, 5.8, z_side), 0.16, STEEL_DARK)
+        mb.add_beam((1.48, 3.6, z_side), (-1.48, 5.8, z_side), 0.16, STEEL_DARK)
 
-        # Twin staircase flights descending parallel to highway (+X direction) down to footpath!
+        # Twin staircase flights descending parallel to highway down to footpath!
         stair_dir = 1.0 if z_side > 0 else -1.0
-        z_stair = z_side + (1.85 if z_side > 0 else -1.85)
-        # Upper landing platform
-        mb.add_box(0.0, deck_y - 0.12, z_stair, 3.8, 0.24, 2.0, DECK_GREY)
-        # Stepped stair ramp + railings descending 11.5m along X
-        steps = 14
+        z_stair = z_side + (1.90 if z_side > 0 else -1.90)
+        # Upper landing platform + glowing landing light
+        mb.add_box(0.0, deck_y - 0.12, z_stair, 3.9, 0.28, 2.1, DECK_GREY)
+        mb.add_box(0.0, deck_y + 2.75, z_stair, 3.8, 0.14, 2.1, CANOPY_BLUE)
+        mb.add_box(0.0, deck_y + 2.62, z_stair, 1.2, 0.10, 0.32, LED_GLOW)
+        # Stepped stair treads with yellow anti-slip safety nosings
+        steps = 16
         for s in range(steps):
             t0 = s / steps
-            t1 = (s + 1) / steps
-            sx = stair_dir * (2.0 + t0 * 10.5)
+            sx = stair_dir * (2.0 + t0 * 10.6)
             sy = deck_y * (1.0 - t0)
-            mb.add_box(sx, sy - 0.18, z_stair, 0.95, 0.28, 1.85, CONCRETE)
-        # Side stair stringer beams + handrails
+            mb.add_box(sx, sy - 0.16, z_stair, 0.84, 0.24, 1.90, CONCRETE)
+            mb.add_box(sx + stair_dir * 0.34, sy - 0.03, z_stair, 0.12, 0.04, 1.86, YELLOW_CURB)
+        # Side stair stringer beams + open vertical picket handrails
         p_top = (stair_dir * 1.9, deck_y, z_stair)
-        p_bot = (stair_dir * 12.6, 0.2, z_stair)
-        for z_off in (-0.92, 0.92):
-            mb.add_beam((p_top[0], p_top[1] - 0.15, z_stair + z_off),
-                        (p_bot[0], p_bot[1], z_stair + z_off), 0.22, STEEL_BLUE)
-            mb.add_beam((p_top[0], p_top[1] + 1.05, z_stair + z_off),
-                        (p_bot[0], p_bot[1] + 1.05, z_stair + z_off), 0.10, STEEL_DARK)
-            # Mid vertical rail posts
-            for k in range(1, 6):
-                tk = k / 6.0
+        p_bot = (stair_dir * 12.7, 0.2, z_stair)
+        for z_off in (-0.95, 0.95):
+            mb.add_beam((p_top[0], p_top[1] - 0.18, z_stair + z_off),
+                        (p_bot[0], p_bot[1], z_stair + z_off), 0.24, STEEL_BLUE)
+            mb.add_beam((p_top[0], p_top[1] + 1.08, z_stair + z_off),
+                        (p_bot[0], p_bot[1] + 1.08, z_stair + z_off), 0.11, STEEL_WHITE)
+            mb.add_beam((p_top[0], p_top[1] + 0.62, z_stair + z_off),
+                        (p_bot[0], p_bot[1] + 0.62, z_stair + z_off), 0.07, STEEL_DARK)
+            for k in range(1, 12):
+                tk = k / 12.0
                 px = p_top[0] + (p_bot[0] - p_top[0]) * tk
                 py = p_top[1] + (p_bot[1] - p_top[1]) * tk
-                mb.add_beam((px, py, z_stair + z_off), (px, py + 1.05, z_stair + z_off), 0.08, STEEL_DARK)
+                mb.add_beam((px, py, z_stair + z_off), (px, py + 1.08, z_stair + z_off), 0.06, STEEL_DARK)
 
-    # 2. Main 38m Pedestrian Deck Slab + Side Longitudinal Girders
-    mb.add_box(0.0, deck_y, 0.0, deck_w, 0.36, span + 1.2, DECK_GREY)
+    # 2. Main 38m Pedestrian Deck Slab + Under-Deck Steel Cross-Ribs + Open Vertical Picket Railings
+    mb.add_box(0.0, deck_y, 0.0, deck_w, 0.38, span + 1.2, DECK_GREY)
+    for zi in range(-9, 10):
+        mb.add_box(0.0, deck_y - 0.28, zi * 2.0, deck_w + 0.2, 0.20, 0.18, STEEL_DARK)
     for x_edge in (-deck_w * 0.5, deck_w * 0.5):
-        mb.add_box(x_edge, deck_y + 0.25, 0.0, 0.26, 0.65, span + 1.0, STEEL_BLUE)
-        # Side pedestrian railings (1.25m high)
-        mb.add_box(x_edge, deck_y + 1.25, 0.0, 0.10, 0.10, span, STEEL_DARK)
-        mb.add_box(x_edge, deck_y + 0.85, 0.0, 0.08, 0.08, span, STEEL_DARK)
+        mb.add_box(x_edge, deck_y + 0.26, 0.0, 0.28, 0.68, span + 1.0, STEEL_BLUE)
+        mb.add_box(x_edge, deck_y + 1.28, 0.0, 0.11, 0.10, span, STEEL_WHITE)
+        mb.add_box(x_edge, deck_y + 0.86, 0.0, 0.07, 0.07, span, STEEL_DARK)
+        # Open vertical balustrade pickets every 1.0m
+        for pi in range(-18, 19):
+            mb.add_box(x_edge, deck_y + 0.90, pi * 1.0, 0.055, 0.72, 0.055, STEEL_DARK)
 
-    # 3. Iconic Kathmandu Bowstring Steel Arch Trusses on Both Sides of Bridge!
-    arch_segs = 16
-    arch_h = 4.6
+    # 3. Smooth 24-Segment Kathmandu Bowstring Steel Arch Trusses on Both Sides!
+    arch_segs = 24
+    arch_h = 4.9
     for x_edge in (-deck_w * 0.52, deck_w * 0.52):
         prev_pt = None
         for i in range(arch_segs + 1):
             t = i / arch_segs
             z = -half_s + t * span
-            y = deck_y + 0.35 + math.sin(t * math.pi) * arch_h
+            y = deck_y + 0.38 + math.sin(t * math.pi) * arch_h
             pt = (x_edge, y, z)
             if prev_pt is not None:
-                mb.add_beam(prev_pt, pt, 0.30, STEEL_BLUE)
-                # Diagonal Warren truss web!
-                mb.add_beam(prev_pt, (x_edge, deck_y + 0.25, z), 0.13, STEEL_DARK)
-            # Vertical hanger rod from arch down to deck
+                mb.add_beam(prev_pt, pt, 0.32, STEEL_BLUE)
+                mb.add_beam((prev_pt[0], prev_pt[1] + 0.18, prev_pt[2]),
+                            (pt[0], pt[1] + 0.18, pt[2]), 0.16, STEEL_WHITE)
+                # Diagonal Warren truss web
+                mb.add_beam(prev_pt, (x_edge, deck_y + 0.28, z), 0.11, STEEL_DARK)
             if 0 < i < arch_segs:
-                mb.add_beam((x_edge, deck_y + 0.25, z), pt, 0.14, STEEL_BLUE)
+                mb.add_beam((x_edge, deck_y + 0.28, z), pt, 0.13, STEEL_BLUE)
             prev_pt = pt
 
-    # Overhead cross-bracing & blue corrugated rain canopy roof!
+    # Overhead cross-bracing + X-wind ties + ribbed barrel-vaulted translucent-blue canopy!
+    canopy_half_z = half_s - 2.2
     for i in range(2, arch_segs - 1, 2):
         t = i / arch_segs
         z = -half_s + t * span
-        y = deck_y + 0.35 + math.sin(t * math.pi) * arch_h
-        mb.add_beam((-deck_w * 0.52, y, z), (deck_w * 0.52, y, z), 0.18, STEEL_BLUE)
-    # Translucent-blue steel shade canopy over the central 30m walkway
-    mb.add_box(0.0, deck_y + 3.05, 0.0, deck_w + 0.55, 0.14, span - 5.0, CANOPY_BLUE)
+        y = deck_y + 0.38 + math.sin(t * math.pi) * arch_h
+        mb.add_beam((-deck_w * 0.52, y, z), (deck_w * 0.52, y, z), 0.19, STEEL_BLUE)
+        # Ribbed canopy arch frame
+        if abs(z) <= canopy_half_z:
+            mb.add_beam((-deck_w * 0.52, deck_y + 2.95, z), (0.0, deck_y + 3.45, z), 0.11, STEEL_WHITE)
+            mb.add_beam((0.0, deck_y + 3.45, z), (deck_w * 0.52, deck_y + 2.95, z), 0.11, STEEL_WHITE)
 
-    # 4. Iconic Baneshwor Overhead Commercial Fascia Banners facing Eastbound & Westbound traffic!
-    # West face (+X -> facing traffic approaching from Maitighar/Everest Hotel)
-    mb.add_box(-deck_w * 0.5 - 0.22, deck_y + 0.55, -7.0, 0.14, 1.35, 11.5, SIGN_PURPLE)
-    mb.add_box(-deck_w * 0.5 - 0.28, deck_y + 0.55, -7.0, 0.06, 0.55, 8.8, SIGN_WHITE)
-    mb.add_box(-deck_w * 0.5 - 0.22, deck_y + 0.55, 7.0, 0.14, 1.35, 11.5, SIGN_GREEN)
-    mb.add_box(-deck_w * 0.5 - 0.28, deck_y + 0.55, 7.0, 0.06, 0.55, 8.8, SIGN_WHITE)
-    # East face (-X -> facing Baneshwor Chowk & BICC)
-    mb.add_box(deck_w * 0.5 + 0.22, deck_y + 0.55, -7.0, 0.14, 1.35, 11.5, SIGN_GREEN)
-    mb.add_box(deck_w * 0.5 + 0.28, deck_y + 0.55, -7.0, 0.06, 0.55, 8.8, SIGN_WHITE)
-    mb.add_box(deck_w * 0.5 + 0.22, deck_y + 0.55, 7.0, 0.14, 1.35, 11.5, SIGN_PURPLE)
-    mb.add_box(deck_w * 0.5 + 0.28, deck_y + 0.55, 7.0, 0.06, 0.55, 8.8, SIGN_WHITE)
+    # Pitched/vaulted blue polycarbonate canopy roof panels + warm-white LED soffit strip lights!
+    for s_dir in (-1.0, 1.0):
+        p0 = (s_dir * (deck_w * 0.56), deck_y + 2.95, -canopy_half_z)
+        p1 = (s_dir * (deck_w * 0.56), deck_y + 2.95,  canopy_half_z)
+        p2 = (0.0, deck_y + 3.48,  canopy_half_z)
+        p3 = (0.0, deck_y + 3.48, -canopy_half_z)
+        if s_dir > 0:
+            mb.add_quad(p0, p1, p2, p3, CANOPY_BLUE)
+            mb.add_quad(p3, p2, p1, p0, STEEL_BLUE_D)
+        else:
+            mb.add_quad(p3, p2, p1, p0, CANOPY_BLUE)
+            mb.add_quad(p0, p1, p2, p3, STEEL_BLUE_D)
 
-    mb.save_glb("assets/models/baneshwor_akashe_pul.glb", roughness=0.45, metallic=0.42)
+    # Continuous glowing LED walkway ceiling lights + under-bridge roadway downlights!
+    for lz in (-13.0, -7.8, -2.6, 2.6, 7.8, 13.0):
+        mb.add_box(0.0, deck_y + 3.30, lz, 0.36, 0.10, 2.6, LED_GLOW)
+        mb.add_box(0.0, deck_y - 0.24, lz, 0.42, 0.08, 1.4, LED_GLOW)
+
+    # 4. Iconic Baneshwor Backlit Commercial Fascia Banners facing Eastbound & Westbound traffic!
+    for face_x, sign_a, sign_b in (
+        (-deck_w * 0.5 - 0.22, SIGN_PURPLE, SIGN_GREEN),
+        ( deck_w * 0.5 + 0.22, SIGN_GREEN,  SIGN_PURPLE),
+    ):
+        out = -1.0 if face_x < 0 else 1.0
+        # Steel billboard frame trim
+        mb.add_box(face_x, deck_y + 0.58, -7.2, 0.16, 1.44, 11.8, STEEL_DARK)
+        mb.add_box(face_x + out * 0.03, deck_y + 0.58, -7.2, 0.14, 1.32, 11.4, sign_a)
+        mb.add_box(face_x + out * 0.08, deck_y + 0.58, -7.2, 0.06, 0.52, 8.8, SIGN_GLOW)
+
+        mb.add_box(face_x, deck_y + 0.58,  7.2, 0.16, 1.44, 11.8, STEEL_DARK)
+        mb.add_box(face_x + out * 0.03, deck_y + 0.58,  7.2, 0.14, 1.32, 11.4, sign_b)
+        mb.add_box(face_x + out * 0.08, deck_y + 0.58,  7.2, 0.06, 0.52, 8.8, SIGN_GLOW)
+
+    mb.save_glb("assets/models/baneshwor_akashe_pul.glb", roughness=0.42, metallic=0.45)
 
 
 def build_everest_hotel():
@@ -508,9 +554,136 @@ def build_sajha_bus():
     mb.save_glb("assets/models/sajha_bus.glb", roughness=0.28, metallic=0.22)
 
 
+def build_liverpool_college():
+    """Liverpool International College (New Baneshwor / Sankhamul Steep Road):
+    7-storey crimson-burgundy & warm cream academic complex with deep hillside foundation,
+    central recessed blue-glass atrium, covered east entrance portico & campus gate pillars."""
+    mb = MeshBuilder()
+
+    CRIMSON = (146, 32, 42)
+    CRIMSON_DARK = (108, 22, 32)
+    CREAM = (234, 224, 204)
+    CREAM_TRIM = (244, 238, 224)
+    PLINTH_STONE = (102, 100, 96)
+    CHARCOAL = (42, 46, 54)
+    GLASS_DAY = (48, 86, 122)
+    GLASS_ATRIUM = (62, 112, 156)
+    GLASS_GLOW = (255, 226, 152, 172)   # Warm evening classroom glow
+    LAMP_GLOW = (255, 232, 168, 165)    # Gate pillar warm globe lamps
+    GOLD_ACCENT = (224, 182, 66)
+    ROOF_SLAB = (158, 156, 150)
+
+    w, d = 20.0, 22.0
+    floors = 7
+    fl_h = 3.0
+    base_y = 0.6
+    h = base_y + floors * fl_h  # 21.6m
+
+    # 1. Deep reinforced-concrete hillside retaining plinth (-5.2m to +0.6m) so it never floats on the steep Sankhamul slope!
+    mb.add_box(0.0, -2.3, 0.0, w + 1.6, 5.8, d + 1.6, PLINTH_STONE)
+    # Stepped concrete terrace apron extending east toward Sankhamul Marg
+    mb.add_box(w * 0.5 + 2.4, -2.4, 0.0, 4.8, 5.4, d + 0.8, PLINTH_STONE)
+    mb.add_box(w * 0.5 + 2.4, 0.36, 0.0, 4.9, 0.16, d + 0.9, CREAM_TRIM)
+
+    # 2. Main 7-storey academic body (warm cream stucco core with bold crimson-burgundy horizontal spandrel bands)
+    mb.add_box(0.0, base_y + (floors * fl_h) * 0.5, 0.0, w, floors * fl_h, d, CREAM)
+
+    # Corner vertical crimson structural piers on all 4 corners
+    for sx in (-1.0, 1.0):
+        for sz in (-1.0, 1.0):
+            mb.add_box(sx * (w * 0.5 - 0.55), base_y + (floors * fl_h) * 0.5, sz * (d * 0.5 - 0.55),
+                       1.55, floors * fl_h + 0.3, 1.55, CRIMSON)
+
+    # Alternating floor spandrel bands & classroom window bays around all 4 facades
+    for fl in range(floors):
+        fy = base_y + fl * fl_h
+        # Crimson slab band + crisp white drip ledge
+        band_col = CRIMSON if (fl % 2 == 0 or fl == floors - 1) else CRIMSON_DARK
+        mb.add_box(0.0, fy + 0.36, 0.0, w + 0.36, 0.72, d + 0.36, band_col)
+        mb.add_box(0.0, fy + 0.76, 0.0, w + 0.44, 0.14, d + 0.44, CREAM_TRIM)
+
+        # East (+X, facing Sankhamul Marg) & West (-X) classroom window bays flanking central atrium
+        for sx in (-1.0, 1.0):
+            x_face = sx * (w * 0.5 + 0.06)
+            for idx, wz in enumerate((-8.2, -5.6, 5.6, 8.2)):
+                is_lit = ((fl * 5 + idx + (1 if sx > 0 else 0)) % 3 == 0)
+                wcol = GLASS_GLOW if is_lit else GLASS_DAY
+                mb.add_box(x_face, fy + 1.82, wz, 0.18, 1.65, 2.05, wcol)
+                mb.add_box(x_face + sx * 0.08, fy + 1.82, wz, 0.12, 1.78, 0.14, CHARCOAL)
+
+        # North (-Z, facing Baneshwor Chowk uphill) & South (+Z, facing Sankhamul downhill) classroom windows
+        for sz in (-1.0, 1.0):
+            z_face = sz * (d * 0.5 + 0.06)
+            for idx, wx in enumerate((-6.4, -3.2, 0.0, 3.2, 6.4)):
+                is_lit = ((fl * 3 + idx + (2 if sz > 0 else 0)) % 4 == 0)
+                wcol = GLASS_GLOW if is_lit else GLASS_DAY
+                mb.add_box(wx, fy + 1.82, z_face, 2.35, 1.65, 0.18, wcol)
+                mb.add_box(wx, fy + 1.82, z_face + sz * 0.08, 0.14, 1.78, 0.12, CHARCOAL)
+
+    # 3. Signature full-height East (+X) Blue-Glass Academic Atrium Tower overlooking Sankhamul Marg!
+    atrium_w, atrium_d = 2.0, 7.6
+    mb.add_box(w * 0.5 + 0.45, base_y + (floors * fl_h) * 0.5 + 0.7, 0.0,
+               atrium_w, floors * fl_h + 1.4, atrium_d, GLASS_ATRIUM)
+    # Dark aluminum curtain-wall mullions & horizontal transoms on the atrium
+    for mz in (-3.7, -1.85, 0.0, 1.85, 3.7):
+        mb.add_box(w * 0.5 + 1.46, base_y + (floors * fl_h) * 0.5 + 0.7, mz,
+                   0.16, floors * fl_h + 1.4, 0.18, CHARCOAL)
+    for fl in range(floors + 1):
+        fy = base_y + fl * fl_h
+        mb.add_box(w * 0.5 + 1.46, fy + 0.35, 0.0, 0.18, 0.24, atrium_d + 0.15, CHARCOAL)
+    # Framing crimson fins beside the atrium
+    for sz in (-1.0, 1.0):
+        mb.add_box(w * 0.5 + 0.85, base_y + (floors * fl_h) * 0.5 + 0.7, sz * (atrium_d * 0.5 + 0.45),
+                   1.4, floors * fl_h + 1.4, 0.85, CRIMSON)
+
+    # 4. Rooftop parapet, academic signboard crown ("LIVERPOOL INT'L COLLEGE"), stair mumty & water tanks
+    mb.add_box(0.0, h + 0.25, 0.0, w + 0.6, 0.5, d + 0.6, ROOF_SLAB)
+    mb.add_box(0.0, h + 0.95, 0.0, w + 0.5, 1.15, d + 0.5, CRIMSON)
+    mb.add_box(0.0, h + 1.62, 0.0, w + 0.65, 0.24, d + 0.65, CREAM_TRIM)
+    # Illuminated rooftop college fascia board facing East (+X toward road) and North (-Z toward Baneshwor)
+    mb.add_box(w * 0.5 + 0.45, h + 1.35, 0.0, 0.32, 1.85, 14.2, CRIMSON_DARK)
+    mb.add_box(w * 0.5 + 0.65, h + 1.35, 0.0, 0.14, 1.12, 12.6, CREAM_TRIM)
+    mb.add_box(w * 0.5 + 0.74, h + 1.35, 0.0, 0.08, 0.44, 11.0, GOLD_ACCENT)
+    mb.add_box(0.0, h + 1.35, -d * 0.5 - 0.42, 13.4, 1.65, 0.28, CRIMSON_DARK)
+    mb.add_box(0.0, h + 1.35, -d * 0.5 - 0.60, 11.8, 0.95, 0.12, CREAM_TRIM)
+    # Rooftop staircase tower & solar panels
+    mb.add_box(-3.8, h + 2.35, -2.5, 4.6, 3.2, 4.8, CREAM)
+    mb.add_box(-3.8, h + 4.10, -2.5, 5.0, 0.38, 5.2, CRIMSON)
+    mb.add_box(3.5, h + 1.45, 4.8, 3.4, 0.24, 2.2, (28, 44, 72))
+
+    # 5. Covered Front Entrance Portico facing East (+X toward Sankhamul Marg)
+    port_x = w * 0.5 + 2.55
+    mb.add_box(port_x, base_y + 3.45, 0.0, 3.2, 0.52, 8.2, CRIMSON)
+    mb.add_box(port_x + 0.12, base_y + 3.74, 0.0, 3.35, 0.18, 8.4, CREAM_TRIM)
+    mb.add_box(port_x + 1.64, base_y + 3.45, 0.0, 0.14, 0.34, 6.2, GOLD_ACCENT)
+    for sz in (-3.5, -1.6, 1.6, 3.5):
+        mb.add_box(port_x + 1.2, base_y + 1.65, sz, 0.52, 3.35, 0.52, CREAM_TRIM)
+        mb.add_box(port_x + 1.2, base_y + 0.35, sz, 0.68, 0.72, 0.68, CRIMSON_DARK)
+
+    # 6. Twin Campus Entrance Gate Pillars & Low Compound Wall along East (+X) Road Frontage
+    gate_x = w * 0.5 + 4.4
+    for sz in (-3.6, 3.6):
+        mb.add_box(gate_x, 1.55, sz, 1.05, 3.2, 1.05, CREAM)
+        mb.add_box(gate_x, 0.45, sz, 1.18, 0.95, 1.18, CRIMSON)
+        mb.add_box(gate_x, 3.22, sz, 1.22, 0.22, 1.22, CRIMSON_DARK)
+        # Glowing warm gate pillar globe lamp
+        mb.add_box(gate_x, 3.60, sz, 0.44, 0.46, 0.44, LAMP_GLOW)
+    # Overhead steel campus arch bar between the two gate pillars
+    mb.add_box(gate_x, 3.32, 0.0, 0.32, 0.46, 7.2, CRIMSON)
+    mb.add_box(gate_x + 0.18, 3.32, 0.0, 0.10, 0.24, 5.6, GOLD_ACCENT)
+    # Flanking low crimson-and-cream compound walls north & south of the gate
+    for sgn in (-1.0, 1.0):
+        mb.add_box(gate_x, 0.95, sgn * 7.6, 0.46, 1.9, 6.8, CREAM)
+        mb.add_box(gate_x, 1.96, sgn * 7.6, 0.58, 0.22, 6.9, CRIMSON)
+
+    mb.save_glb("assets/models/liverpool_college.glb", roughness=0.34, metallic=0.22)
+
+
 if __name__ == "__main__":
     build_baneshwor_akashe_pul()
     build_everest_hotel()
     build_eyeplex_mall()
     build_baneshwor_traffic_booth()
     build_sajha_bus()
+    build_liverpool_college()
+

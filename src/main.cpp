@@ -16,6 +16,7 @@
 #endif
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <iostream>
@@ -58,18 +59,63 @@ void QuickVisitLandmark(WorldState& world, const CityMap& city, SoundEngine& aud
 
     // Hero landmarks have cleared ceremonial plazas — place player directly in front facing the monument!
     if (landmarkId == "singha_durbar") {
-        // Stand right outside Singha Durbar's Main Gate facing the bounded walls, sentry booths,
-        // armed guards, Nepali flag masts & historic white Rana palace behind!
-        float yawRad = -8.0f * DEG2RAD;
+        // Stand right in Singha Durbar West Gate Chowk (Ramshah Path x Prithvi Path) facing East toward
+        // the Main West Gate, armed guards, Nepali flag masts & historic white Rana palace behind!
+        float yawRad = -101.47f * DEG2RAD;
         float c = std::cos(yawRad), s = std::sin(yawRad);
         auto sdW = [&](float lx, float lz) -> Vector2 {
             float sx = lx * 1.05f, sz = lz * 1.05f;
             return {lmPos.x + sx * c + sz * s, lmPos.y - sx * s + sz * c};
         };
-        roadPos = sdW(0.0f, 60.0f);
+        roadPos = sdW(0.0f, 54.0f);
         lmPos = sdW(0.0f, 20.0f);
     } else if (landmarkId == "narayanhiti") {
-        roadPos = {lmPos.x + 4.0f, lmPos.y + 46.0f};
+        // Sit right at the north end of Durbar Marg / Narayanhiti South Gate Junction looking straight through the Royal Gate at the Palace!
+        roadPos = {-1771.5f, -2735.0f};
+        lmPos = {-1756.0f, -2852.0f};
+    } else if (landmarkId == "durbar_marg") {
+        // Mid-Durbar Marg facing North-Northeast so Narayanhiti Palace & its golden pagoda tower loom straight ahead!
+        roadPos = {-1794.0f, -2540.0f};
+        lmPos = {-1756.0f, -2852.0f};
+    } else if (landmarkId == "nagpokhari") {
+        roadPos = {-1148.0f, -2748.0f};
+    } else if (landmarkId == "naxal_bhagwati") {
+        // Real Naxal Bhagwati Chowk (Bhagwati Marg x Thirbam Sadak 3) facing NE toward Naxal Bhagwati Mandir!
+        roadPos = {-703.0f, -2679.6f};
+    } else if (landmarkId == "kamalpokhari") {
+        roadPos = {-944.0f, -2482.0f};
+    } else if (landmarkId == "fun_park") {
+        roadPos = {-1715.0f, -1488.0f};
+    } else if (landmarkId == "shahid_gate") {
+        // Kanti Path / Bhadrakali approach facing Shahid Gate Martyrs Memorial Arch!
+        roadPos = {-2012.0f, -1225.0f};
+        lmPos = {-2052.8f, -1236.6f};
+    } else if (landmarkId == "dashrath_stadium") {
+        // Tripureshwor / Kanti Path right outside Dashrath Rangasala Stadium looking East at the arena!
+        roadPos = {-2146.0f, -736.0f};
+        lmPos = {-2062.1f, -731.5f};
+    } else if (landmarkId == "tripureshwor") {
+        // Tripureshwor Chowk looking North-East toward Dashrath Stadium & Thapathali corridor!
+        roadPos = {-2154.0f, -604.0f};
+        lmPos = {-2062.1f, -731.5f};
+    } else if (landmarkId == "thapathali") {
+        // Thapathali Chowk facing North-East up Thapathali Sadak toward Maitighar Mandala!
+        roadPos = {-1792.0f, -286.0f};
+        lmPos = {-1517.0f, -673.0f};
+    } else if (landmarkId == "teku") {
+        roadPos = {-3085.8f, -762.5f};
+        lmPos = {-3566.8f, -1115.0f};
+    } else if (landmarkId == "kalimati") {
+        // Kalimati Chowk facing West toward Kalanki & South toward Kuleshwor/Balkhu!
+        roadPos = {-3566.8f, -1115.0f};
+        lmPos = {-3850.0f, -1100.0f};
+    } else if (landmarkId == "kuleshwor") {
+        roadPos = {-3610.8f, -271.1f};
+        lmPos = {-3780.0f, 350.0f};
+    } else if (landmarkId == "ratna_park") {
+        // Bhotahity / Ratna Park ring road looking East under the Shanti Batika Akashe Pul!
+        roadPos = {-2116.0f, -2038.0f};
+        lmPos = {-2040.0f, -2016.0f};
     } else if (landmarkId == "sansad_bhawan") {
         roadPos = {lmPos.x - 16.0f, lmPos.y + 68.0f};
     } else if (landmarkId == "everest_hotel") {
@@ -83,7 +129,8 @@ void QuickVisitLandmark(WorldState& world, const CityMap& city, SoundEngine& aud
     } else if (landmarkId == "civil_hospital") {
         roadPos = {lmPos.x - 6.0f, lmPos.y + 28.0f};
     } else if (landmarkId == "maitighar") {
-        roadPos = {lmPos.x + 2.0f, lmPos.y + 20.0f};
+        // Sit right on the wide circular Maitighar Mandala roundabout road facing the central Mandala island!
+        roadPos = {lmPos.x + 31.0f, lmPos.y + 12.0f};
     } else if (landmarkId == "dharahara") {
         roadPos = {lmPos.x + 8.0f, lmPos.y + 30.0f};
     } else if (landmarkId == "boudhanath") {
@@ -93,7 +140,8 @@ void QuickVisitLandmark(WorldState& world, const CityMap& city, SoundEngine& aud
     } else if (landmarkId == "patan_durbar" || landmarkId == "basantapur" || landmarkId == "pashupatinath") {
         roadPos = {lmPos.x - 6.0f, lmPos.y + 22.0f};
     } else if (landmarkId == "ghantaghar") {
-        roadPos = {lmPos.x + 6.0f, lmPos.y + 22.0f};
+        // Durbar Marg / Tri-Chandra Road facing NE straight at Ghantaghar Clock Tower beside Rani Pokhari!
+        roadPos = {-1894.0f, -2098.0f};
     } else if (landmarkId == "bijulibazar_bridge") {
         roadPos = {lmPos.x + 40.0f, lmPos.y + 22.0f};
     } else if (landmarkId == "koteshwor_akashe_pul") {
@@ -110,6 +158,10 @@ void QuickVisitLandmark(WorldState& world, const CityMap& city, SoundEngine& aud
     } else if (landmarkId == "sansad_gate") {
         lmPos = {78.5f, 18.5f};
         roadPos = {78.0f, 38.0f};
+    } else if (landmarkId == "gwarko") {
+        // Approach from Imadol/Mangalbazar crossroad facing the 4-lane Gwarko Chowk Ring Road Flyover!
+        lmPos = {-360.2f, 2406.4f};
+        roadPos = {-328.0f, 2428.0f};
     }
 
     for (int i = 0; i < static_cast<int>(world.vehicles.size()); ++i) {
@@ -125,18 +177,21 @@ void QuickVisitLandmark(WorldState& world, const CityMap& city, SoundEngine& aud
         v.pos = roadPos;
         v.speed = 0.0f;
         v.lateralVel = 0.0f;
-        city.ResolveCircleCollision(v.pos, v.width * 0.6f);
+        v.onFlyover = false;
+        city.ResolveCircleCollision(v.pos, v.width * 0.6f, nullptr, v.onFlyover);
         world.player.pos = v.pos;
+        world.player.onFlyover = v.onFlyover;
     } else {
         world.player.pos = roadPos;
-        city.ResolveCircleCollision(world.player.pos, 0.6f);
+        world.player.onFlyover = false;
+        city.ResolveCircleCollision(world.player.pos, 0.6f, nullptr, world.player.onFlyover);
     }
     float dx = lmPos.x - world.player.pos.x;
     float dz = lmPos.y - world.player.pos.y;
     if (std::hypot(dx, dz) > 2.0f) {
         world.cameraYaw = std::atan2(dx, dz);
         world.player.heading = world.cameraYaw;
-        if (landmarkId == "namaste_gate" && world.player.vehicleIdx >= 0 &&
+        if ((landmarkId == "namaste_gate" || landmarkId == "gwarko") && world.player.vehicleIdx >= 0 &&
             world.player.vehicleIdx < static_cast<int>(world.vehicles.size())) {
             world.vehicles[world.player.vehicleIdx].heading = world.cameraYaw;
         }
@@ -151,7 +206,8 @@ void QuickVisitLandmark(WorldState& world, const CityMap& city, SoundEngine& aud
         world.cameraPitch = -0.06f;
     } else if (landmarkId == "namaste_gate") {
         world.cameraPitch = -0.08f;
-    } else if (landmarkId == "bijulibazar_bridge" || landmarkId == "koteshwor_akashe_pul" || landmarkId == "kalanki_underpass") {
+    } else if (landmarkId == "bijulibazar_bridge" || landmarkId == "koteshwor_akashe_pul" ||
+               landmarkId == "kalanki_underpass" || landmarkId == "gwarko") {
         world.cameraPitch = -0.02f;
     } else if (landmarkId == "singha_durbar") {
         world.cameraPitch = 0.05f;
@@ -192,11 +248,11 @@ void CollectDynamicLights(const WorldState& world, const CityMap& city,
             float lx2 = v.pos.x + fx * (v.length * 0.55f + 10.5f);
             float lz2 = v.pos.y + fz * (v.length * 0.55f + 10.5f);
             outLights.push_back({
-                {lx1, city.GetTerrainHeight(lx1, lz1) + 1.35f, lz1},
+                {lx1, city.GetSurfaceHeight(lx1, lz1, v.onFlyover) + 1.35f, lz1},
                 14.0f, {1.0f, 0.90f, 0.68f}, 1.35f * boost
             });
             outLights.push_back({
-                {lx2, city.GetTerrainHeight(lx2, lz2) + 1.45f, lz2},
+                {lx2, city.GetSurfaceHeight(lx2, lz2, v.onFlyover) + 1.45f, lz2},
                 20.0f, {1.0f, 0.93f, 0.74f}, 1.55f * boost
             });
         }
@@ -223,7 +279,7 @@ void CollectDynamicLights(const WorldState& world, const CityMap& city,
         bool flip = (static_cast<int>(timeSec * 8.0f) % 2) == 0;
         Vector3 sirenCol = flip ? Vector3{1.0f, 0.14f, 0.14f} : Vector3{0.18f, 0.52f, 1.0f};
         outLights.push_back({
-            {v.pos.x, city.GetTerrainHeight(v.pos.x, v.pos.y) + 2.5f, v.pos.y},
+            {v.pos.x, city.GetSurfaceHeight(v.pos.x, v.pos.y, v.onFlyover) + 2.5f, v.pos.y},
             21.0f, sirenCol, 1.75f + 0.65f * lsBlend
         });
     }
@@ -591,6 +647,10 @@ struct GameApp {
     bool camInitialized = false;
 
     std::string screenshotPath;
+    std::string promoVideoPath;
+    bool recordPromoMode = false;
+    int promoStage = -1;
+    FILE* promoPipe = nullptr;
     bool hasIntroFrame = false;
     bool testAccidentMode = false;
     bool showHelp = true;
@@ -740,21 +800,52 @@ struct GameApp {
     }
 
     void StepFrame() {
-        float dt = std::min(GetFrameTime(), 0.05f);
+        float dt = recordPromoMode ? (1.0f / 30.0f) : std::min(GetFrameTime(), 0.05f);
         if (dt <= 0.0f) dt = 1.0f / 60.0f;
         timeSec += dt;
         manualOrbitCooldown = std::max(0.0f, manualOrbitCooldown - dt);
 
         renderer.EnsureSceneTargetSize(GetScreenWidth(), GetScreenHeight());
 
-        // Global radio toggle [U] & mute [N]
+        // Global radio toggle [U], next station [J], next track [K] & mute [N]
         if (IsKeyPressed(KEY_U)) {
             world.settings.radioOn = !world.settings.radioOn;
             audio.PlayMenuClick();
             if (world.screen == GameScreen::Playing) {
-                world.mission.bannerTitle = world.settings.radioOn ? "NEPALI LO-FI RADIO: ON" : "NEPALI LO-FI RADIO: OFF";
-                world.mission.bannerSub = "Press [U] anytime to toggle Radio FM 98.4";
-                world.mission.bannerTimer = 1.8f;
+                if (world.settings.radioOn) {
+                    world.mission.bannerTitle = "FM: " + audio.GetRadioStationName();
+                    world.mission.bannerSub = audio.HasCustomRadioMusic()
+                                                  ? ("Now Playing: " + audio.GetRadioTrackName() + "  ([J] Stn  [K] Next)")
+                                                  : "Playing Lo-Fi FM  (Drop .mp3/.ogg/.wav into assets/music/)";
+                } else {
+                    world.mission.bannerTitle = "RADIO OFF";
+                    world.mission.bannerSub = "Press [U] anytime to turn Kathmandu FM Radio back ON";
+                }
+                world.mission.bannerTimer = 2.4f;
+            }
+        }
+        if (IsKeyPressed(KEY_K)) {
+            world.settings.radioOn = true;
+            audio.PlayMenuClick();
+            audio.NextRadioTrack();
+            if (world.screen == GameScreen::Playing) {
+                world.mission.bannerTitle = "FM: " + audio.GetRadioStationName();
+                world.mission.bannerSub = audio.HasCustomRadioMusic()
+                                              ? ("Track: " + audio.GetRadioTrackName() + "  ([J] Stn  [K] Next)")
+                                              : "Add .mp3/.ogg/.wav/.flac files to assets/music/ to skip songs!";
+                world.mission.bannerTimer = 2.4f;
+            }
+        }
+        if (IsKeyPressed(KEY_J)) {
+            world.settings.radioOn = true;
+            audio.PlayMenuClick();
+            audio.NextRadioStation();
+            if (world.screen == GameScreen::Playing) {
+                world.mission.bannerTitle = "TUNED: " + audio.GetRadioStationName();
+                world.mission.bannerSub = audio.HasCustomRadioMusic()
+                                              ? ("Track: " + audio.GetRadioTrackName() + "  ([J] Stn  [K] Next)")
+                                              : "Add subfolders to assets/music/ for multiple FM stations!";
+                world.mission.bannerTimer = 2.4f;
             }
         }
         if (IsKeyPressed(KEY_N)) audio.ToggleMute();
@@ -870,8 +961,118 @@ struct GameApp {
                 }
             }
 
-            // Intro Cutscene: Nepal Airlines A320 landing at TIA -> Automated drive through Namaste Gate to New Baneshwor Chowk
-            if (world.intro.active) {
+            // Frame-accurate 38-second X Promo Video Director (--record-promo)
+            if (recordPromoMode) {
+                float promoT = static_cast<float>(frameCounter) / 30.0f;
+                world.mission.dialogQueue.clear();
+                world.mission.bannerTimer = 0.0f;
+
+                if (promoT < 8.20f) {
+                    // 0.00..8.20s: Nepal Airlines A320 approach -> Runway 02 touchdown (at 3.05s!) -> rollout
+                    world.intro.active = true;
+                    world.intro.timer = 1.60f + promoT;
+                    world.timeOfDay = 16.85f;
+                    world.monsoonRain = false;
+                    world.loadShedding = false;
+                } else if (promoT < 13.20f) {
+                    // 8.20..13.20s: Driving out of TIA straight underneath the Golden NAMASTE GATE!
+                    world.intro.active = true;
+                    world.intro.timer = 9.80f + (promoT - 8.20f);
+                } else if (promoT < 16.70f) {
+                    // 13.20..16.70s: Cruising golden-hour Kathmandu Ring Road alongside buses & traffic
+                    world.intro.active = true;
+                    world.intro.timer = 15.20f + (promoT - 13.20f);
+                } else if (promoT < 20.30f) {
+                    // 16.70..20.30s: Passing Sansad Bhawan & smoothly braking into New Baneshwor Chowk
+                    world.intro.active = true;
+                    world.intro.timer = 24.40f + (promoT - 16.70f);
+                } else if (promoT < 22.30f) {
+                    // 20.30..22.30s: Seamless live gameplay handover at New Baneshwor Chowk -> rolling toward Ramesh Adhikari!
+                    if (promoStage < 1) {
+                        promoStage = 1;
+                        FinishIntroStartYango(world, city, false);
+                        world.cameraYaw = world.player.heading;
+                        world.cameraPitch = 0.16f;
+                        world.mission.bannerTimer = 0.0f;
+                    }
+                    if (!world.vehicles.empty()) {
+                        float driveT = promoT - 20.30f;
+                        world.vehicles[0].speed = std::min(10.5f, driveT * 6.5f);
+                    }
+                } else if (promoT < 25.30f) {
+                    // 22.30..25.30s: Singha Durbar bounded compound + armed guards + white Rana palace
+                    if (promoStage < 2) {
+                        promoStage = 2;
+                        world.timeOfDay = 16.85f;
+                        QuickVisitLandmark(world, city, audio, "singha_durbar", "SINGHA DURBAR");
+                        world.mission.bannerTimer = 0.0f;
+                        world.cameraYaw -= 0.18f;
+                        world.cameraPitch = 0.06f;
+                        camInitialized = false;
+                    }
+                    world.cameraYaw = WrapAngle(world.cameraYaw + 0.12f * dt);
+                    manualOrbitCooldown = 2.0f;
+                } else if (promoT < 28.30f) {
+                    // 25.30..28.30s: Bijulibazar Arc Bridge & Bagmati River
+                    if (promoStage < 3) {
+                        promoStage = 3;
+                        QuickVisitLandmark(world, city, audio, "bijulibazar_bridge", "BIJULIBAZAR ARC BRIDGE");
+                        world.mission.bannerTimer = 0.0f;
+                        world.cameraYaw -= 0.16f;
+                        world.cameraPitch = -0.02f;
+                        camInitialized = false;
+                    }
+                    world.cameraYaw = WrapAngle(world.cameraYaw + 0.11f * dt);
+                    manualOrbitCooldown = 2.0f;
+                } else if (promoT < 30.80f) {
+                    // 28.30..30.80s: Boudhanath Great Stupa
+                    if (promoStage < 4) {
+                        promoStage = 4;
+                        QuickVisitLandmark(world, city, audio, "boudhanath", "BOUDHANATH STUPA");
+                        world.mission.bannerTimer = 0.0f;
+                        world.cameraYaw -= 0.12f;
+                        world.cameraPitch = -0.18f;
+                        camInitialized = false;
+                    }
+                    world.cameraYaw = WrapAngle(world.cameraYaw + 0.11f * dt);
+                    manualOrbitCooldown = 2.0f;
+                } else if (promoT < 34.80f) {
+                    // 30.80..34.80s: Kathmandu Night + Monsoon Rain -> Load-Shedding City Blackout at 32.50s!
+                    if (promoStage < 5) {
+                        promoStage = 5;
+                        FinishIntroStartYango(world, city, false);
+                        world.timeOfDay = 21.85f;
+                        world.monsoonRain = true;
+                        world.loadShedding = false;
+                        world.mission.bannerTimer = 0.0f;
+                        world.cameraYaw = world.player.heading;
+                        world.cameraPitch = 0.14f;
+                        camInitialized = false;
+                    }
+                    if (promoT >= 32.50f) {
+                        world.loadShedding = true;
+                    }
+                    if (!world.vehicles.empty()) {
+                        world.vehicles[0].headlightsOn = true;
+                        world.vehicles[0].speed = 7.2f;
+                    }
+                } else {
+                    // 34.80..38.00s: Golden Sunset Dharahara skyline backdrop for clean outro title card!
+                    if (promoStage < 6) {
+                        promoStage = 6;
+                        world.monsoonRain = false;
+                        world.loadShedding = false;
+                        world.timeOfDay = 17.25f;
+                        QuickVisitLandmark(world, city, audio, "dharahara", "DHARAHARA");
+                        world.mission.bannerTimer = 0.0f;
+                        world.cameraYaw -= 0.15f;
+                        world.cameraPitch = -0.20f;
+                        camInitialized = false;
+                    }
+                    world.cameraYaw = WrapAngle(world.cameraYaw + 0.10f * dt);
+                    manualOrbitCooldown = 2.0f;
+                }
+            } else if (world.intro.active) {
                 if (!hasIntroFrame) {
                     world.intro.timer += dt;
                     bool skipped = IsKeyPressed(KEY_SPACE) || IsKeyPressed(KEY_ENTER) || world.touch.skipPressed;
@@ -1018,7 +1219,10 @@ struct GameApp {
                 }
             }
 
-            float playerGy = city.GetTerrainHeight(world.player.pos.x, world.player.pos.y);
+            bool playerOnFlyover = inCar
+                                       ? world.vehicles[world.player.vehicleIdx].onFlyover
+                                       : world.player.onFlyover;
+            float playerGy = city.GetSurfaceHeight(world.player.pos.x, world.player.pos.y, playerOnFlyover);
             Vector3 desiredPos{};
             Vector3 desiredTarget{};
             float desiredFov = 56.0f;
@@ -1048,13 +1252,13 @@ struct GameApp {
 
                 float tx = world.player.pos.x + fx * lookAhead;
                 float tz = world.player.pos.y + fz * lookAhead;
-                float targetGy = city.GetTerrainHeight(tx, tz);
+                float targetGy = city.GetSurfaceHeight(tx, tz, playerOnFlyover);
                 float pitchLift = std::max(0.0f, (0.12f - pitch) * 10.5f);
                 float targetY = targetGy + (inCar ? 1.65f : 1.48f) + pitchLift;
 
                 float cx = world.player.pos.x - fx * dist * std::cos(pitch);
                 float cz = world.player.pos.y - fz * dist * std::cos(pitch);
-                float camGy = city.GetTerrainHeight(cx, cz);
+                float camGy = city.GetSurfaceHeight(cx, cz, playerOnFlyover);
 
                 desiredTarget = {tx, targetY, tz};
                 desiredPos = {
@@ -1118,7 +1322,11 @@ struct GameApp {
         Vector2 focusPos = ((world.intro.active || world.screen == GameScreen::MainMenu) && drawIntroA320)
                                ? introPlaneXZ
                                : world.player.pos;
-        float focusY = city.GetTerrainHeight(focusPos.x, focusPos.y);
+        bool focusOnFlyover = !((world.intro.active || world.screen == GameScreen::MainMenu) && drawIntroA320) &&
+                              ((world.player.vehicleIdx >= 0 && world.player.vehicleIdx < static_cast<int>(world.vehicles.size()))
+                                   ? world.vehicles[world.player.vehicleIdx].onFlyover
+                                   : world.player.onFlyover);
+        float focusY = city.GetSurfaceHeight(focusPos.x, focusPos.y, focusOnFlyover);
 
         // Gather dynamic lights (headlights, Banda fire barricades, police sirens, sodium streetlamps)
         CollectDynamicLights(world, city, timeSec,
@@ -1129,7 +1337,7 @@ struct GameApp {
                              world.graphicsQuality, dt, dynamicLights);
 
         // =====================================================================
-        // PASS 1: Real-Time 1024x1024 Directional Sun Shadow Map Pass (MED/HIGH)
+        // PASS 1: Real-Time Directional Sun Shadow Map Pass (MED/HIGH)
         // =====================================================================
         if (world.graphicsQuality > 0) {
             renderer.BeginShadowPass(focusPos, focusY);
@@ -1147,7 +1355,8 @@ struct GameApp {
                                 world.player.pos, world.player.heading,
                                 world.player.walkCycle, world.player.moveSpeed,
                                 world.player.punchTimer, world.player.hurtFlash, true, true, false,
-                                world.screen == GameScreen::Wasted, world.player.weapon);
+                                world.screen == GameScreen::Wasted, world.player.weapon,
+                                world.player.onFlyover);
             }
             renderer.EndShadowPass();
         }
@@ -1166,8 +1375,20 @@ struct GameApp {
         }
         DrawMissionMarkers3D(world, city, assets, renderer, timeSec);
 
+        const float camFx = world.cameraForwardXZ.x;
+        const float camFz = world.cameraForwardXZ.y;
+        const float camRx = -camFz;
+        const float camRz = camFx;
         for (const auto& v : world.vehicles) {
-            if (std::hypot(v.pos.x - focusPos.x, v.pos.y - focusPos.y) > 200.0f) continue;
+            float dx = v.pos.x - focusPos.x;
+            float dz = v.pos.y - focusPos.y;
+            if (dx * dx + dz * dz > 200.0f * 200.0f) continue;
+            float cx = v.pos.x - camera.position.x;
+            float cz = v.pos.y - camera.position.z;
+            float ahead = cx * camFx + cz * camFz;
+            if (ahead < -10.0f) continue;
+            float lat = std::abs(cx * camRx + cz * camRz);
+            if (lat > ahead * 1.15f + 16.0f) continue;
             DrawVehicle3D(v, city, assets, renderer, world.loadShedding, timeSec);
         }
 
@@ -1177,7 +1398,8 @@ struct GameApp {
                             world.player.pos, world.player.heading,
                             world.player.walkCycle, world.player.moveSpeed,
                             world.player.punchTimer, world.player.hurtFlash, true, false, inPlay,
-                            world.screen == GameScreen::Wasted, world.player.weapon);
+                            world.screen == GameScreen::Wasted, world.player.weapon,
+                            world.player.onFlyover);
         }
 
         DrawParticles3D(world);
@@ -1193,11 +1415,15 @@ struct GameApp {
         renderer.DrawPostProcessedToScreen(dmgFlash);
 
         if (world.screen == GameScreen::Playing) {
-            DrawHUD(world, city, camera, timeSec, showHelp, audio.IsMuted());
+            bool hidePromoHud = recordPromoMode && !world.intro.active &&
+                                (promoStage == 2 || promoStage == 3 || promoStage == 4 || promoStage == 6);
+            if (!hidePromoHud) {
+                DrawHUD(world, city, camera, timeSec, showHelp, audio);
+            }
         } else {
             if (world.screen == GameScreen::Paused || world.screen == GameScreen::Wasted ||
                 world.screen == GameScreen::Busted) {
-                DrawHUD(world, city, camera, timeSec, false, audio.IsMuted());
+                DrawHUD(world, city, camera, timeSec, false, audio);
             }
             MenuAction act = UpdateAndDrawMenus(world, audio, timeSec);
             if (act != MenuAction::None) {
@@ -1205,6 +1431,16 @@ struct GameApp {
             }
         }
         EndDrawing();
+
+#ifndef __EMSCRIPTEN__
+        if (recordPromoMode && promoPipe) {
+            Image fb = LoadImageFromScreen();
+            if (fb.data && fb.width == 1280 && fb.height == 720) {
+                std::fwrite(fb.data, 1, static_cast<size_t>(fb.width) * fb.height * 4, promoPipe);
+            }
+            UnloadImage(fb);
+        }
+#endif
 
         // Reset one-shot mobile touch presses after being consumed this frame
         world.touch.interactPressed = false;
@@ -1215,11 +1451,21 @@ struct GameApp {
         world.touch.weaponSwitchPressed = false;
 
         ++frameCounter;
-        const int targetShotFrame = testAccidentMode ? 32 : 90;
-        if (!screenshotPath.empty() && frameCounter >= targetShotFrame) {
-            std::cout << "[Benchmark] Steady-state FPS at frame " << frameCounter << ": " << GetFPS() << "\n";
-            TakeScreenshot(screenshotPath.c_str());
-            shouldStop = true;
+        if (recordPromoMode) {
+            if (frameCounter % 90 == 0) {
+                std::cout << "[Promo] Rendered frame " << frameCounter << " / 1140 ("
+                          << (frameCounter / 30) << "s / 38s)\n" << std::flush;
+            }
+            if (frameCounter >= 1140) {
+                shouldStop = true;
+            }
+        } else {
+            const int targetShotFrame = testAccidentMode ? 32 : 90;
+            if (!screenshotPath.empty() && frameCounter >= targetShotFrame) {
+                std::cout << "[Benchmark] Steady-state FPS at frame " << frameCounter << ": " << GetFPS() << "\n";
+                TakeScreenshot(screenshotPath.c_str());
+                shouldStop = true;
+            }
         }
     }
 };
@@ -1260,6 +1506,7 @@ EMSCRIPTEN_KEEPALIVE void TriggerTouchButton(int btnId) {
 
 int main(int argc, char** argv) {
     std::string screenshotPath;
+    std::string promoVideoPath;
     std::string startLandmark;
     std::string startWeapon;
     bool startLoadShedding = false;
@@ -1279,6 +1526,7 @@ int main(int argc, char** argv) {
     Vector2 customPos{0.0f, 0.0f};
     bool hasCustomYaw = false;
     float customYawDeg = 0.0f;
+    bool startOnFlyover = false;
     bool showVehicleLineup = false;
     bool hasIntroFrame = false;
     float introFrameSec = 0.0f;
@@ -1315,6 +1563,8 @@ int main(int argc, char** argv) {
         } else if (std::strcmp(argv[i], "--yaw") == 0 && i + 1 < argc) {
             customYawDeg = std::stof(argv[++i]);
             hasCustomYaw = true;
+        } else if (std::strcmp(argv[i], "--flyover") == 0) {
+            startOnFlyover = true;
         } else if (std::strcmp(argv[i], "--lineup") == 0) {
             showVehicleLineup = true;
         } else if (std::strcmp(argv[i], "--intro-frame") == 0 && i + 1 < argc) {
@@ -1330,27 +1580,35 @@ int main(int argc, char** argv) {
             forceBusted = true;
         } else if (std::strcmp(argv[i], "--weapon") == 0 && i + 1 < argc) {
             startWeapon = argv[++i];
+        } else if (std::strcmp(argv[i], "--record-promo") == 0 && i + 1 < argc) {
+            promoVideoPath = argv[++i];
         }
     }
 
-    SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
+    const bool recordPromo = !promoVideoPath.empty();
+    SetConfigFlags(recordPromo ? FLAG_MSAA_4X_HINT : (FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT));
     InitWindow(1280, 720, "Kathmandu: Broken Meter — KTM Engine 3.0");
     SetExitKey(KEY_NULL); // ESC opens Pause Menu instead of hard-exiting!
 #ifndef __EMSCRIPTEN__
-    SetTargetFPS(60);
+    SetTargetFPS(recordPromo ? 0 : 60);
 #endif
 
     GameApp* app = new GameApp();
     g_activeApp = app;
     app->screenshotPath = screenshotPath;
+    app->promoVideoPath = promoVideoPath;
+    app->recordPromoMode = recordPromo;
     app->hasIntroFrame = hasIntroFrame;
     app->testAccidentMode = testAccidentMode;
-    app->showHelp = screenshotPath.empty();
+    app->showHelp = screenshotPath.empty() && !recordPromo;
     app->dynamicLights.reserve(WorldRenderer::kMaxLights);
 
     app->renderer.Init(GetScreenWidth(), GetScreenHeight());
     app->assets.Load(app->renderer);
     app->audio.Init();
+    if (recordPromo) {
+        app->audio.ToggleMute(); // Offline frame-accurate audio track is mixed separately
+    }
     app->city.Load(FindMapPath(), app->renderer);
 
     auto& world = app->world;
@@ -1368,7 +1626,7 @@ int main(int argc, char** argv) {
     SpawnInitialVehicles(world, city);
     InitAct1Missions(world, city);
 
-    bool directCliPlay = hasIntroFrame || testAccidentMode || startMission >= 0 || startInCar ||
+    bool directCliPlay = recordPromo || hasIntroFrame || testAccidentMode || startMission >= 0 || startInCar ||
                          !startLandmark.empty() || hasCustomPos || showVehicleLineup ||
                          forceWasted || forceBusted || !startWeapon.empty();
 
@@ -1380,7 +1638,18 @@ int main(int argc, char** argv) {
     }
 
     // Handle deterministic --intro-frame CLI capture or auto-skip intro when jumping straight to gameplay/landmarks
-    if (hasIntroFrame) {
+    if (recordPromo) {
+        world.intro.active = true;
+        world.intro.timer = 1.60f;
+#ifndef __EMSCRIPTEN__
+        std::string cmd = "ffmpeg -y -loglevel warning -f rawvideo -pix_fmt rgba -s 1280x720 -r 30 -i - "
+                          "-c:v libx264 -preset fast -crf 17 -pix_fmt yuv420p \"" + promoVideoPath + "\"";
+        app->promoPipe = popen(cmd.c_str(), "w");
+        if (!app->promoPipe) {
+            std::cerr << "[Promo] Failed to launch ffmpeg pipe!\n";
+        }
+#endif
+    } else if (hasIntroFrame) {
         if (introFrameSec >= world.intro.duration) {
             FinishIntroStartYango(world, city, false);
             world.cameraYaw = world.player.heading;
@@ -1427,14 +1696,20 @@ int main(int argc, char** argv) {
 
     if (hasCustomPos) {
         world.mission.dialogQueue.clear();
-        Vector2 rp = city.FindNearestRoadPoint(customPos, true);
+        Vector2 rp = startOnFlyover ? customPos : city.FindNearestRoadPoint(customPos, true);
         if (world.player.vehicleIdx >= 0 && world.player.vehicleIdx < static_cast<int>(world.vehicles.size())) {
-            world.vehicles[world.player.vehicleIdx].pos = rp;
-            if (hasCustomYaw) world.vehicles[world.player.vehicleIdx].heading = customYawDeg * DEG2RAD;
+            Vehicle& v = world.vehicles[world.player.vehicleIdx];
+            v.pos = rp;
+            v.onFlyover = startOnFlyover;
+            if (!startOnFlyover) city.UpdateFlyoverLayer(v.pos, v.onFlyover);
+            if (hasCustomYaw) v.heading = customYawDeg * DEG2RAD;
             world.player.pos = rp;
-            world.player.heading = world.vehicles[world.player.vehicleIdx].heading;
+            world.player.heading = v.heading;
+            world.player.onFlyover = v.onFlyover;
         } else {
             world.player.pos = rp;
+            world.player.onFlyover = startOnFlyover;
+            if (!startOnFlyover) city.UpdateFlyoverLayer(world.player.pos, world.player.onFlyover);
             if (hasCustomYaw) world.player.heading = customYawDeg * DEG2RAD;
         }
     }
@@ -1525,7 +1800,10 @@ int main(int argc, char** argv) {
     app->camera.fovy = 56.0f;
     app->camera.projection = CAMERA_PERSPECTIVE;
 
-    float initGy = city.GetTerrainHeight(world.player.pos.x, world.player.pos.y);
+    bool initOnFlyover = (world.player.vehicleIdx >= 0 && world.player.vehicleIdx < static_cast<int>(world.vehicles.size()))
+                             ? world.vehicles[world.player.vehicleIdx].onFlyover
+                             : world.player.onFlyover;
+    float initGy = city.GetSurfaceHeight(world.player.pos.x, world.player.pos.y, initOnFlyover);
     app->smoothCamPos = {world.player.pos.x, initGy + 4.0f, world.player.pos.y + 8.0f};
     app->smoothCamTarget = {world.player.pos.x, initGy + 1.7f, world.player.pos.y};
 
@@ -1534,6 +1812,11 @@ int main(int argc, char** argv) {
 #else
     while (!WindowShouldClose() && !app->shouldStop) {
         app->StepFrame();
+    }
+    if (app->promoPipe) {
+        pclose(app->promoPipe);
+        app->promoPipe = nullptr;
+        std::cout << "[Promo] Saved raw gameplay capture to " << app->promoVideoPath << "\n";
     }
     app->city.Unload();
     app->assets.Unload();

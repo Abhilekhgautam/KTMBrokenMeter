@@ -43,7 +43,9 @@ enum class VehicleType {
     SajhaBus,        // Iconic Kathmandu green-and-white Sajha Yatayat electric city bus
     NepalYatayat,    // Iconic Kathmandu Nepal Yatayat (red/blue/white with roof rack)
     GoldenBus,       // Iconic Golden / Mahanagar Yatayat metallic gold city bus
-    RiddhiSiddhiBus  // Iconic Riddhi Siddhi Yatayat crisp white city bus
+    RiddhiSiddhiBus, // Iconic Riddhi Siddhi Yatayat crisp white city bus
+    SafaTempo,       // Iconic Kathmandu 3-wheel electric white/blue/green Safa Tempo (Baneshwor-Pulchowk!)
+    Scooter          // Iconic Kathmandu Honda Dio / NTorq commuter scooter with rider
 };
 
 struct Vehicle {
@@ -68,6 +70,7 @@ struct Vehicle {
     bool isPolice = false;
     bool isMissionTarget = false; // Highlighted rival tanker / microbus
     bool smashed = false;         // Destroyed microbus in Route War
+    bool onFlyover = false;       // True while driving on the elevated Gwarko Chowk Flyover deck/ramps
     float smokeTimer = 0.0f;
     float stuckTimer = 0.0f;
     int aiRoadIndex = -1;
@@ -104,6 +107,9 @@ struct NPC {
     float panicTimer = 0.0f;
     float downedTimer = 0.0f;      // >0 when struck/downed in a road accident
     bool isYangoPassenger = false; // Waiting/boarding Yango taxi customer
+    bool isPinned = false;         // Permanently stationed crowd/staff NPC (never recycled away by streaming)
+    Vector2 homePos{0, 0};         // Anchor position for pinned crowd wandering/standing
+    float wanderRadius = 0.0f;     // Local stroll radius around homePos (0 = stand/chat in place)
     bool alive = true;
     bool active = true;
     Color shirtColor = GRAY;
@@ -214,6 +220,7 @@ struct Player {
     bool meterRunning = false;
     float meterDistanceM = 0.0f;
     int currentFareNPR = 0;
+    bool onFlyover = false;
 };
 
 enum class MissionStage {

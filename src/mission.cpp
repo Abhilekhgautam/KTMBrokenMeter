@@ -118,6 +118,137 @@ void SpawnRoamingPedestrians(WorldState& world, const CityMap& city) {
     }
 }
 
+void SpawnTIAAirportCrowd(WorldState& world, const CityMap& city) {
+    if (!city.HasLandmark("airport")) return;
+
+    const Vector2 ap = city.GetLandmarkPos("airport");
+    const float rux = 0.382f, ruz = -0.924f;
+    const float rnx = 0.924f, rnz = 0.382f;
+    const Vector2 rwyMid{ap.x + rnx * 145.0f, ap.y + rnz * 145.0f};
+    const float faceForecourt = std::atan2(-rnx, -rnz); // Facing landside WNW toward forecourt & taxis
+    const float faceAirside = std::atan2(rnx, rnz);     // Facing airside ESE toward parked aircraft
+    auto rwyPt = [&](float s, float lat) -> Vector2 {
+        return {rwyMid.x + rux * s + rnx * lat, rwyMid.y + ruz * s + rnz * lat};
+    };
+
+    const Color crowdShirts[10] = {
+        Color{206, 54, 58, 255},  Color{52, 118, 178, 255},
+        Color{224, 166, 48, 255}, Color{68, 148, 96, 255},
+        Color{164, 86, 152, 255}, Color{232, 118, 46, 255},
+        Color{228, 224, 214, 255},Color{58, 158, 168, 255},
+        Color{176, 42, 74, 255},  Color{88, 102, 126, 255},
+    };
+    const Color crowdPants[4] = {
+        Color{38, 44, 58, 255}, Color{56, 50, 44, 255},
+        Color{32, 36, 44, 255}, Color{66, 70, 80, 255},
+    };
+
+    auto addPinnedCiv = [&](Vector2 pos, float heading, float wanderR, const char* name, int colorIdx,
+                            bool isCrew = false) {
+        city.ResolveCircleCollision(pos, 0.55f);
+        NPC npc;
+        npc.role = NPCRole::Civilian;
+        npc.name = name;
+        npc.pos = pos;
+        npc.homePos = pos;
+        npc.heading = heading;
+        npc.isPinned = true;
+        npc.wanderRadius = wanderR;
+        npc.walkRoadIdx = -1;
+        npc.walkCycle = static_cast<float>(colorIdx) * 1.13f;
+        if (isCrew) {
+            npc.shirtColor = (colorIdx % 2 == 0) ? Color{244, 148, 24, 255} : Color{236, 214, 38, 255};
+            npc.pantsColor = Color{34, 40, 52, 255};
+        } else {
+            npc.shirtColor = crowdShirts[colorIdx % 10];
+            npc.pantsColor = crowdPants[colorIdx % 4];
+        }
+        world.npcs.push_back(npc);
+    };
+
+    int ci = 0;
+
+    // 1. 24 International Arrivals & Departures Travelers, Waiting Families & Taxi Touts along Arrivals sidewalk!
+    const float intlS[24] = {
+        -46.0f, -43.5f, -38.0f, -35.0f, -29.5f, -26.0f, -21.5f, -18.5f,
+        -13.5f, -11.0f,  -5.5f,  -3.0f,   2.8f,   5.5f,  11.0f,  14.2f,
+         18.8f,  21.5f,  26.5f,  29.5f,  34.5f,  37.5f,  42.5f,  45.5f,
+    };
+    for (int i = 0; i < 24; ++i) {
+        float lat = -163.4f + static_cast<float>((i * 7) % 5) * 0.85f;
+        float hJitter = (i % 3 == 0) ? 0.45f : ((i % 3 == 1) ? -0.45f : 0.0f);
+        float wanderR = (i % 3 == 0) ? 0.0f : (2.2f + static_cast<float>(i % 3) * 1.1f);
+        const char* label = (i % 4 == 0) ? "Waiting Family"
+                          : (i % 4 == 1) ? "Arriving Traveler"
+                          : (i % 4 == 2) ? "Airport Porter"
+                                         : "TIA Passenger";
+        addPinnedCiv(rwyPt(intlS[i], lat), faceForecourt + hJitter, wanderR, label, ci++);
+    }
+
+    // 2. 14 Domestic Terminal Travelers & Mountain-Flight Passengers along Domestic sidewalk!
+    const float domS[14] = {
+        138.0f, 143.0f, 148.5f, 154.0f, 159.5f, 164.0f, 171.5f,
+        175.5f, 179.5f, 186.0f, 192.0f, 198.5f, 204.5f, 211.0f,
+    };
+    for (int i = 0; i < 14; ++i) {
+        float lat = -170.8f + static_cast<float>((i * 5) % 4) * 1.1f;
+        float hJitter = (i % 2 == 0) ? 0.35f : -0.35f;
+        float wanderR = (i % 3 == 0) ? 0.0f : (2.4f + static_cast<float>(i % 2) * 1.2f);
+        const char* label = (i % 2 == 0) ? "Domestic Flyer" : "Trekker / Traveler";
+        addPinnedCiv(rwyPt(domS[i], lat), faceForecourt + hJitter, wanderR, label, ci++);
+    }
+
+    // 3. 8 Boulevard Visitor Parking & Bus Bay Pedestrians (North Parking Plaza + South Bus Bay sidewalks)
+    const struct { Vector2 pos; float heading; } kPlazaPeds[8] = {
+        {{2086.0f, -962.0f},  0.2f}, {{2114.0f, -962.0f}, -0.3f},
+        {{2144.0f, -962.0f},  0.1f}, {{2172.0f, -962.0f}, -0.2f},
+        {{2092.0f, -884.0f},  3.0f}, {{2122.0f, -884.0f}, -2.9f},
+        {{2152.0f, -884.0f},  3.1f}, {{2174.0f, -884.0f}, -3.0f},
+    };
+    for (const auto& pp : kPlazaPeds) {
+        addPinnedCiv(pp.pos, pp.heading, 3.2f, "TIA Visitor", ci++);
+    }
+
+    // 4. 8 Uniformed Nepal Police / Airport Security Guards at Golden Namaste Gate, Terminals & Cargo Gate!
+    const struct { Vector2 pos; float heading; const char* name; } kTiaGuards[8] = {
+        {{1964.0f, -917.0f},        -PI * 0.5f,     "Namaste Gate Guard"},
+        {{1964.0f, -938.5f},        -PI * 0.5f,     "Namaste Gate Guard"},
+        {rwyPt(-9.0f, -159.6f),      faceForecourt, "TIA Arrivals Security"},
+        {rwyPt( 9.0f, -159.6f),      faceForecourt, "TIA Arrivals Security"},
+        {rwyPt(168.0f, -166.2f),     faceForecourt, "Domestic Gate Guard"},
+        {rwyPt(182.0f, -166.2f),     faceForecourt, "Domestic Gate Guard"},
+        {rwyPt(-175.0f, -166.8f),    faceForecourt, "Customs & Cargo Guard"},
+        {rwyPt(126.0f, -168.0f),     faceForecourt, "Airside Gate Sentry"},
+    };
+    for (const auto& tg : kTiaGuards) {
+        NPC guard;
+        guard.role = NPCRole::PoliceOfficer;
+        guard.name = tg.name;
+        guard.pos = tg.pos;
+        guard.homePos = tg.pos;
+        guard.heading = tg.heading;
+        guard.isPinned = true;
+        guard.health = guard.maxHealth = 120.0f;
+        guard.shirtColor = Color{28, 52, 108, 255};
+        guard.pantsColor = Color{22, 36, 72, 255};
+        city.ResolveCircleCollision(guard.pos, 0.55f);
+        world.npcs.push_back(guard);
+    }
+
+    // 5. 6 High-Visibility Airside Ground Crew & Marshals beside Parked International Jets & Domestic Turboprops!
+    const Vector2 crewSpots[6] = {
+        rwyPt(-74.0f, -110.0f),
+        rwyPt(-16.0f, -110.0f),
+        rwyPt( 38.0f, -110.0f),
+        rwyPt(164.0f, -114.0f),
+        rwyPt(190.0f, -114.0f),
+        rwyPt(244.0f, -114.0f),
+    };
+    for (int i = 0; i < 6; ++i) {
+        addPinnedCiv(crewSpots[i], faceAirside + ((i % 2 == 0) ? 0.25f : -0.25f), 2.8f, "TIA Ground Crew", ci++, true);
+    }
+}
+
 void StartMission2DrySeason(WorldState& world, const CityMap& city) {
     MissionSystem& m = world.mission;
     m.currentAct = 1;
@@ -651,8 +782,11 @@ void InitAct1Missions(WorldState& world, const CityMap& city) {
     world.player.heading = world.vehicles.empty() ? (-PI * 0.5f) : world.vehicles[0].heading;
     world.player.vehicleIdx = world.vehicles.empty() ? -1 : 0;
 
-    // 42 Living Kathmandu pedestrians strolling sidewalks across Baneshwor, Ring Road, Maitighar & Durbar Marg!
+    // 18 Living Kathmandu pedestrians strolling sidewalks across Baneshwor, Ring Road, Maitighar & Durbar Marg!
     SpawnRoamingPedestrians(world, city);
+
+    // 60 Crowded Tribhuvan International Airport (TIA) travelers, waiting families, security guards & airside crew!
+    SpawnTIAAirportCrowd(world, city);
 
     // 4 Uniformed Nepal Police / APF Security Guards stationed at Sansad Bhawan (BICC) South Gate & Forecourt Steps!
     {
@@ -675,11 +809,11 @@ void InitAct1Missions(WorldState& world, const CityMap& city) {
         }
     }
 
-    // 6 Uniformed Nepal Army / Nepal Police Security Guards stationed in front of Singha Durbar Main Gate & Sentry Booths!
+    // 6 Uniformed Nepal Army / Nepal Police Security Guards stationed in front of Singha Durbar Main West Gate & Sentry Booths!
     if (city.HasLandmark("singha_durbar")) {
         Vector2 sd = city.GetLandmarkPos("singha_durbar");
         const float sc = 1.05f;
-        const float yawRad = -8.0f * DEG2RAD;
+        const float yawRad = -101.47f * DEG2RAD;
         const float c = std::cos(yawRad), s = std::sin(yawRad);
         auto sdW = [&](float lx, float lz) -> Vector2 {
             float sx = lx * sc, sz = lz * sc;
@@ -698,9 +832,37 @@ void InitAct1Missions(WorldState& world, const CityMap& city) {
             guard.role = NPCRole::PoliceOfficer;
             guard.name = sg.name;
             guard.pos = sdW(sg.lx, sg.lz);
-            guard.heading = -yawRad; // Facing outward (+Z local) toward incoming vehicles & visitors!
+            guard.heading = yawRad; // Facing outward (+Z local -> West) directly onto Singha Durbar Chowk!
             guard.health = guard.maxHealth = 120.0f;
             guard.shirtColor = Color{32, 58, 42, 255}; // Nepal Army / Secretariat security olive-navy
+            guard.pantsColor = Color{24, 38, 30, 255};
+            world.npcs.push_back(guard);
+        }
+    }
+
+    // 4 Uniformed Nepal Army / Palace Museum Guards stationed outside Narayanhiti South Main Gate facing Durbar Marg!
+    if (city.HasLandmark("narayanhiti")) {
+        const float yawRad = -7.35f * DEG2RAD; // Outward (+Z local -> SSW straight down Durbar Marg!)
+        const float dux = 0.128f, duz = -0.992f;
+        const float dnx = 0.992f, dnz = 0.128f;
+        const Vector2 pGate{-1768.0f, -2756.0f};
+        const struct { float lat; float fwd; const char* name; } kNarayanhitiGuards[4] = {
+            {-9.2f, -2.6f, "Narayanhiti Gate Guard"},
+            { 9.2f, -2.6f, "Narayanhiti Gate Guard"},
+            {-5.4f, -2.2f, "Palace Museum Sentry"},
+            { 5.4f, -2.2f, "Palace Museum Sentry"},
+        };
+        for (const auto& ng : kNarayanhitiGuards) {
+            NPC guard;
+            guard.role = NPCRole::PoliceOfficer;
+            guard.name = ng.name;
+            guard.pos = {pGate.x + dnx * ng.lat + dux * ng.fwd,
+                         pGate.y + dnz * ng.lat + duz * ng.fwd};
+            guard.homePos = guard.pos;
+            guard.heading = yawRad;
+            guard.isPinned = true;
+            guard.health = guard.maxHealth = 120.0f;
+            guard.shirtColor = Color{32, 58, 42, 255};
             guard.pantsColor = Color{24, 38, 30, 255};
             world.npcs.push_back(guard);
         }
@@ -851,14 +1013,26 @@ void UpdateMissions(WorldState& world, const CityMap& city, SoundEngine& audio, 
         m.bannerTimer = 3.0f;
     }
 
-    Vector2 garagePos = city.FindNearestRoadPoint(city.GetLandmarkPos("sajan_garage"), true);
-    if (p.vehicleIdx >= 0 && std::hypot(p.pos.x - garagePos.x, p.pos.y - garagePos.y) < 14.0f) {
-        if (IsKeyPressed(KEY_R)) {
-            world.vehicles[p.vehicleIdx].health = world.vehicles[p.vehicleIdx].maxHealth;
-            audio.PlayMeterChime();
-            m.bannerTitle = "SAJAN'S GARAGE";
-            m.bannerSub = "Vehicle patched up for free, bhai!";
-            m.bannerTimer = 2.6f;
+    Vector2 rawGarage = city.GetLandmarkPos("sajan_garage");
+    static Vector2 cachedRawGarage{1e9f, 1e9f};
+    static Vector2 cachedGaragePos{0.0f, 0.0f};
+    if (std::abs(rawGarage.x - cachedRawGarage.x) > 0.1f ||
+        std::abs(rawGarage.y - cachedRawGarage.y) > 0.1f) {
+        cachedRawGarage = rawGarage;
+        cachedGaragePos = city.FindNearestRoadPoint(rawGarage, true);
+    }
+    const Vector2 garagePos = cachedGaragePos;
+    if (p.vehicleIdx >= 0) {
+        float gdx = p.pos.x - garagePos.x;
+        float gdz = p.pos.y - garagePos.y;
+        if (gdx * gdx + gdz * gdz < 14.0f * 14.0f) {
+            if (IsKeyPressed(KEY_R)) {
+                world.vehicles[p.vehicleIdx].health = world.vehicles[p.vehicleIdx].maxHealth;
+                audio.PlayMeterChime();
+                m.bannerTitle = "SAJAN'S GARAGE";
+                m.bannerSub = "Vehicle patched up for free, bhai!";
+                m.bannerTimer = 2.6f;
+            }
         }
     }
 

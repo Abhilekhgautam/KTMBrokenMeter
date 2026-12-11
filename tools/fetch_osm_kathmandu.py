@@ -276,15 +276,26 @@ def main():
         {"id": "eyeplex_mall", "name": "Eyeplex Mall (Baneshwor)", "pos": [61.5, -426.3]},
         {"id": "baneshwor_plaza", "name": "New Baneshwor Plaza", "pos": [-28.2, -198.1]},
         {"id": "civil_hospital", "name": "Civil Service Hospital", "pos": list(latlon_to_meters(27.6869, 85.3393))},
-        {"id": "maitighar", "name": "Maitighar Mandala", "pos": list(latlon_to_meters(27.6943, 85.3219))},
-        {"id": "singha_durbar", "name": "Singha Durbar", "pos": list(latlon_to_meters(27.6980, 85.3242))},
+        {"id": "maitighar", "name": "Maitighar Mandala", "pos": [-1517.0, -673.0]},
+        {"id": "singha_durbar", "name": "Singha Durbar", "pos": [-1346.0, -1101.2]},
         {"id": "durbar_marg", "name": "Durbar Marg", "pos": list(latlon_to_meters(27.7104, 85.3177))},
-        {"id": "narayanhiti", "name": "Narayanhiti Palace", "pos": list(latlon_to_meters(27.7150, 85.3183))},
+        {"id": "narayanhiti", "name": "Narayanhiti Palace", "pos": [-1756.0, -2852.0]},
+        {"id": "nagpokhari", "name": "Nagpokhari", "pos": [-1130.0, -2790.0]},
+        {"id": "naxal_bhagwati", "name": "Naxal Bhagwati Mandir", "pos": [-676.0, -2695.5]},
+        {"id": "kamalpokhari", "name": "Kamalpokhari", "pos": [-1026.7, -2478.7]},
         {"id": "sajan_garage", "name": "Sajan's Garage (Baneshwor)", "pos": list(latlon_to_meters(27.6852, 85.3324))},
         # Inner Kathmandu Iconic Landmarks
         {"id": "dharahara", "name": "Dharahara Tower (Sundhara)", "pos": list(latlon_to_meters(27.7006, 85.3118))},
-        {"id": "ghantaghar", "name": "Ghantaghar (Clock Tower)", "pos": list(latlon_to_meters(27.7063, 85.3156))},
+        {"id": "ghantaghar", "name": "Ghantaghar (Clock Tower)", "pos": list(latlon_to_meters(27.70751, 85.31682))},
         {"id": "ratna_park", "name": "Ratna Park", "pos": list(latlon_to_meters(27.7065, 85.3148))},
+        {"id": "fun_park", "name": "Kathmandu Fun Park", "pos": [-1715.0, -1425.0]},
+        {"id": "shahid_gate", "name": "Shahid Gate", "pos": [-2052.8, -1236.6]},
+        {"id": "dashrath_stadium", "name": "Dashrath Rangasala Stadium", "pos": [-2062.1, -731.5]},
+        {"id": "tripureshwor", "name": "Tripureshwor Chowk", "pos": [-2135.3, -610.0]},
+        {"id": "thapathali", "name": "Thapathali Chowk", "pos": [-1790.0, -286.0]},
+        {"id": "teku", "name": "Teku Chowk", "pos": [-3085.8, -762.5]},
+        {"id": "kalimati", "name": "Kalimati Chowk", "pos": [-3566.8, -1115.0]},
+        {"id": "kuleshwor", "name": "Kuleshwor", "pos": [-3610.8, -271.1]},
         {"id": "basantapur", "name": "Basantapur Durbar Square", "pos": list(latlon_to_meters(27.7042, 85.3066))},
         {"id": "asan", "name": "Asan Tole Bazaar", "pos": list(latlon_to_meters(27.7077, 85.3122))},
         {"id": "thamel", "name": "Thamel Chowk", "pos": list(latlon_to_meters(27.7154, 85.3123))},
@@ -317,6 +328,8 @@ def main():
         (latlon_to_meters(27.7150, 85.3183), 58.0),  # Narayanhiti Palace
         (latlon_to_meters(27.7006, 85.3118), 26.0),  # Dharahara Tower
         (latlon_to_meters(27.7063, 85.3156), 20.0),  # Ghantaghar
+        ((-2052.8, -1236.6), 18.0),                  # Shahid Gate
+        ((-2062.1, -731.5), 64.0),                   # Dashrath Rangasala Stadium
         (latlon_to_meters(27.7077, 85.3122), 18.0),  # Asan Temple
         (latlon_to_meters(27.7042, 85.3066), 24.0),  # Basantapur Temple
         (latlon_to_meters(27.6727, 85.3253), 24.0),  # Patan Durbar Temple

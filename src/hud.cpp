@@ -46,18 +46,24 @@ void DrawLandmarkLabels3D(const WorldState& world, const CityMap& city, const Ca
         float gy = city.GetTerrainHeight(lm.pos.x, lm.pos.y);
         float labelY = gy + 20.0f;
         if (lm.id == "dharahara") labelY = gy + 64.0f;
-        else if (lm.id == "narayanhiti") labelY = gy + 43.0f;
+        else if (lm.id == "narayanhiti") labelY = gy + 49.0f;
         else if (lm.id == "boudhanath") labelY = gy + 38.0f;
         else if (lm.id == "eyeplex_mall" || lm.id == "baneshwor_plaza") labelY = gy + 37.0f;
         else if (lm.id == "everest_hotel") labelY = gy + 36.0f;
         else if (lm.id == "swayambhunath") labelY = gy + 32.0f;
         else if (lm.id == "singha_durbar") labelY = gy + 29.0f;
+        else if (lm.id == "fun_park") labelY = gy + 28.0f;
         else if (lm.id == "ghantaghar") labelY = gy + 26.0f;
+        else if (lm.id == "liverpool_college") labelY = gy + 27.5f;
         else if (lm.id == "sansad_bhawan" || lm.id == "civil_hospital") labelY = gy + 24.0f;
         else if (lm.id == "airport") labelY = gy + 34.0f;
+        else if (lm.id == "naxal_bhagwati") labelY = gy + 21.0f;
         else if (lm.id == "patan_durbar" || lm.id == "basantapur" || lm.id == "pashupatinath" || lm.id == "asan") labelY = gy + 18.0f;
+        else if (lm.id == "nagpokhari" || lm.id == "kamalpokhari") labelY = gy + 16.0f;
+        else if (lm.id == "gwarko") labelY = gy + 16.5f;
         else if (lm.id == "bijulibazar_bridge") labelY = gy + 15.0f;
-        else if (lm.id == "akashe_pul" || lm.id == "koteshwor_akashe_pul" || lm.id == "kalanki_underpass") labelY = gy + 13.0f;
+        else if (lm.id == "akashe_pul" || lm.id == "koteshwor_akashe_pul" || lm.id == "kalanki_underpass" ||
+                 lm.id == "singha_durbar_east_gate") labelY = gy + 12.5f;
         else if (lm.id == "maitighar" || lm.id == "sajan_garage" || lm.id == "baneshwor_chowk") labelY = gy + 8.5f;
         else labelY = gy + 11.0f;
 
@@ -73,13 +79,17 @@ void DrawLandmarkLabels3D(const WorldState& world, const CityMap& city, const Ca
 
         Color accent = Color{252, 206, 56, 235};
         if (lm.id == "civil_hospital") accent = Color{255, 86, 86, 245};
+        else if (lm.id == "liverpool_college") accent = Color{255, 114, 126, 245};
         else if (lm.id == "sajan_garage") accent = Color{80, 240, 155, 245};
+        else if (lm.id == "fun_park") accent = Color{255, 118, 212, 245};
         else if (lm.id == "boudhanath" || lm.id == "swayambhunath" || lm.id == "pashupatinath" ||
-                 lm.id == "patan_durbar" || lm.id == "basantapur") accent = Color{255, 178, 62, 245};
-        else if (lm.id == "singha_durbar" || lm.id == "narayanhiti" || lm.id == "dharahara" ||
-                 lm.id == "everest_hotel") accent = Color{245, 224, 140, 245};
+                 lm.id == "patan_durbar" || lm.id == "basantapur" || lm.id == "naxal_bhagwati") accent = Color{255, 178, 62, 245};
+        else if (lm.id == "singha_durbar" || lm.id == "singha_durbar_east_gate" || lm.id == "narayanhiti" ||
+                 lm.id == "dharahara" || lm.id == "everest_hotel") accent = Color{245, 224, 140, 245};
+        else if (lm.id == "nagpokhari" || lm.id == "kamalpokhari") accent = Color{92, 226, 242, 245};
         else if (lm.id == "eyeplex_mall" || lm.id == "baneshwor_plaza" || lm.id == "akashe_pul" ||
                  lm.id == "bijulibazar_bridge" || lm.id == "koteshwor_akashe_pul" || lm.id == "kalanki_underpass" ||
+                 lm.id == "gwarko" || lm.id == "anamnagar" || lm.id == "sankhamul" ||
                  lm.id == "kalanki" || lm.id == "koteshwor" || lm.id == "maharajgunj" || lm.id == "airport") accent = Color{118, 224, 255, 245};
 
         int tw = MeasureText(lm.name.c_str(), 13);
@@ -117,7 +127,11 @@ void DrawMinimap(const WorldState& world, const CityMap& city, int /*sw*/, int s
         return {cx + (wp.x - pPos.x) * scale, cy + (wp.y - pPos.y) * scale};
     };
 
-    for (const auto& r : city.GetRoads()) {
+    static std::vector<int> nearRoadIndices;
+    city.QueryRoadsInRadius(pPos, radarRange + 50.0f, nearRoadIndices);
+    const auto& allRoads = city.GetRoads();
+    for (int rIdx : nearRoadIndices) {
+        const auto& r = allRoads[rIdx];
         Color rc = (r.kind == "main") ? Color{156, 162, 174, 225}
                  : (r.kind == "secondary") ? Color{118, 125, 138, 200}
                  : (r.kind == "galli") ? Color{122, 92, 76, 165}
@@ -141,11 +155,14 @@ void DrawMinimap(const WorldState& world, const CityMap& city, int /*sw*/, int s
         } else if (lm.id == "sajan_garage") {
             DrawCircleV(mp, 4.0f, Color{65, 235, 145, 235});
         } else if (lm.id == "boudhanath" || lm.id == "swayambhunath" || lm.id == "pashupatinath" ||
-                   lm.id == "patan_durbar" || lm.id == "basantapur" || lm.id == "dharahara") {
+                   lm.id == "patan_durbar" || lm.id == "basantapur" || lm.id == "dharahara" ||
+                   lm.id == "naxal_bhagwati") {
             DrawPoly(mp, 4, 5.0f, 0.0f, Color{255, 168, 48, 240});
         } else if (lm.id == "singha_durbar" || lm.id == "narayanhiti" || lm.id == "sansad_bhawan" ||
                    lm.id == "maitighar" || lm.id == "ghantaghar" || lm.id == "thamel") {
             DrawPoly(mp, 4, 4.5f, 0.0f, Color{252, 214, 92, 230});
+        } else if (lm.id == "fun_park") {
+            DrawCircleV(mp, 4.2f, Color{255, 118, 212, 235});
         } else {
             DrawCircleV(mp, 3.0f, Color{112, 215, 245, 200});
         }
@@ -241,7 +258,8 @@ void DrawMinimap(const WorldState& world, const CityMap& city, int /*sw*/, int s
 } // namespace
 
 void DrawHUD(const WorldState& world, const CityMap& city, const Camera3D& camera,
-             float timeSec, bool showHelp, bool audioMuted) {
+             float timeSec, bool showHelp, const SoundEngine& audio) {
+    const bool audioMuted = audio.IsMuted();
     const int sw = GetScreenWidth();
     const int sh = GetScreenHeight();
     const Player& p = world.player;
@@ -478,9 +496,9 @@ void DrawHUD(const WorldState& world, const CityMap& city, const Camera3D& camer
         }
     }
 
-    // --- TOP-RIGHT: Wanted Stars, Clock/Weather, Load-Shedding, Quality & FPS ---
+    // --- TOP-RIGHT: Wanted Stars, Clock/Weather, Load-Shedding, Radio FM & FPS ---
     int rightPanelX = sw - 294;
-    DrawRectangleRounded({static_cast<float>(rightPanelX), 14, 280, 118}, 0.08f, 6, Color{14, 16, 22, 212});
+    DrawRectangleRounded({static_cast<float>(rightPanelX), 14, 280, 140}, 0.08f, 6, Color{14, 16, 22, 212});
     DrawText("WANTED", rightPanelX + 14, 21, 14, Color{200, 208, 220, 220});
     for (int s = 0; s < 4; ++s) {
         Color sc = Color{62, 66, 76, 200};
@@ -515,12 +533,24 @@ void DrawHUD(const WorldState& world, const CityMap& city, const Camera3D& camer
     int qi = std::clamp(world.graphicsQuality, 0, 2);
     char perfBuf[96];
     std::snprintf(perfBuf, sizeof(perfBuf), "%d FPS | %s | %s | [ESC]",
-                  GetFPS(), qNames[qi], audioMuted ? "MUTE" : (world.settings.radioOn ? "RADIO" : "SFX"));
-    DrawText(perfBuf, rightPanelX + 14, 96, 13, Color{168, 178, 192, 225});
+                  GetFPS(), qNames[qi], audioMuted ? "MUTE" : (world.settings.radioOn ? "FM ON" : "SFX"));
+    DrawText(perfBuf, rightPanelX + 14, 94, 13, Color{168, 178, 192, 225});
+
+    // Live Kathmandu FM Radio status line
+    if (world.settings.radioOn && !audioMuted) {
+        std::string fmLine = "FM: " + audio.GetRadioStationName();
+        if (audio.HasCustomRadioMusic()) {
+            fmLine += " - " + audio.GetRadioTrackName();
+        }
+        if (fmLine.size() > 34) fmLine = fmLine.substr(0, 31) + "...";
+        DrawText(fmLine.c_str(), rightPanelX + 14, 118, 12, Color{252, 210, 78, 240});
+    } else {
+        DrawText("FM RADIO: OFF  ([U] On  [J/K] Tune)", rightPanelX + 14, 118, 12, Color{138, 146, 160, 210});
+    }
 
     if (showHelp) {
         int hx = sw - 294;
-        int hy = 140;
+        int hy = 162;
         DrawRectangleRounded({static_cast<float>(hx), static_cast<float>(hy), 280, 326},
                              0.06f, 6, Color{14, 16, 22, 208});
         DrawText("CONTROLS  ([H] Hide)", hx + 12, hy + 10, 14, GOLD);
@@ -529,8 +559,8 @@ void DrawHUD(const WorldState& world, const CityMap& city, const Camera3D& camer
         DrawText("F / TAB       : Car / Weapon", hx + 12, hy + 66, 13, Color{250, 212, 88, 255});
         DrawText("V / RMB / QE  : Camera & Orbit", hx + 12, hy + 84, 13, Color{120, 232, 255, 255});
         DrawText("T / G / F2    : Time / Rain / Quality", hx + 12, hy + 102, 13, Color{130, 228, 255, 255});
-        DrawText("U / N / X     : Radio / Mute / Horn", hx + 12, hy + 120, 13, RAYWHITE);
-        DrawText("L / M / R     : Power / Meter / Fix", hx + 12, hy + 138, 13, RAYWHITE);
+        DrawText("U / J / K / N : Radio / Stn / Song / Mute", hx + 12, hy + 120, 12, Color{252, 214, 86, 255});
+        DrawText("L / M / R / X : Power / Meter / Fix / Horn", hx + 12, hy + 138, 12, RAYWHITE);
         DrawText("ESC / F9      : Pause / Next Act", hx + 12, hy + 156, 13, RAYWHITE);
         DrawText("RING ROAD LANDMARK JUMP [1-9,0]:", hx + 12, hy + 182, 12, Color{250, 206, 62, 240});
         DrawText("[1] Baneshwor   [2] Dharahara", hx + 12, hy + 200, 12, Color{190, 225, 255, 235});
@@ -768,11 +798,15 @@ MenuAction UpdateAndDrawMenus(WorldState& world, SoundEngine& audio, float timeS
                  lx, sh - 34, 13, Color{186, 196, 214, 215});
 
         // Subtle radio badge top-right
-        const char* radioTag = world.settings.radioOn ? "NEPALI LO-FI RADIO: ON [U]" : "NEPALI LO-FI RADIO: OFF [U]";
-        int rtw = MeasureText(radioTag, 13);
+        std::string radioTag = world.settings.radioOn
+                                   ? ("FM: " + audio.GetRadioStationName() +
+                                      (audio.HasCustomRadioMusic() ? (" - " + audio.GetRadioTrackName()) : "") +
+                                      " [U/J/K]")
+                                   : "KTM FM RADIO: OFF [U]";
+        int rtw = MeasureText(radioTag.c_str(), 13);
         DrawRectangleRounded({static_cast<float>(sw - rtw - 38), 18.0f, static_cast<float>(rtw + 24), 28.0f},
                              0.35f, 4, Color{12, 15, 22, 200});
-        DrawText(radioTag, sw - rtw - 26, 25, 13, world.settings.radioOn ? Color{252, 208, 72, 240} : GRAY);
+        DrawText(radioTag.c_str(), sw - rtw - 26, 25, 13, world.settings.radioOn ? Color{252, 208, 72, 240} : GRAY);
         return MenuAction::None;
     }
 

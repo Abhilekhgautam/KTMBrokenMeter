@@ -9,85 +9,130 @@
 #include <iostream>
 #include <vector>
 
-void SkinCharacterModel(Model& model, const ModelAnimation& anim, int frame) {
+namespace {
+
+inline Matrix ComposeTRSMatrix(const Transform& t) {
+    Matrix mS = MatrixScale(t.scale.x, t.scale.y, t.scale.z);
+    Matrix mR = QuaternionToMatrix(t.rotation);
+    Matrix mT = MatrixTranslate(t.translation.x, t.translation.y, t.translation.z);
+    return MatrixMultiply(MatrixMultiply(mS, mR), mT);
+}
+
+void SkinCharacterModelWithInvBind(Model& model, const ModelAnimation& anim, int frame,
+                                   const std::vector<Matrix>& invBindPose) {
     if (model.boneCount <= 0 || !model.bindPose || !anim.framePoses || anim.frameCount <= 0) return;
     frame = ((frame % anim.frameCount) + anim.frameCount) % anim.frameCount;
-
-    auto composeTRS = [](const Transform& t) -> Matrix {
-        Matrix mS = MatrixScale(t.scale.x, t.scale.y, t.scale.z);
-        Matrix mR = QuaternionToMatrix(t.rotation);
-        Matrix mT = MatrixTranslate(t.translation.x, t.translation.y, t.translation.z);
-        return MatrixMultiply(MatrixMultiply(mS, mR), mT);
-    };
 
     const int boneCount = std::min(model.boneCount, anim.boneCount);
     static thread_local std::vector<Matrix> boneMats;
     boneMats.resize(boneCount);
+    const Transform* framePose = anim.framePoses[frame];
     for (int b = 0; b < boneCount; ++b) {
-        Matrix invBind = MatrixInvert(composeTRS(model.bindPose[b]));
-        Matrix pose = composeTRS(anim.framePoses[frame][b]);
-        boneMats[b] = MatrixMultiply(invBind, pose);
+        boneMats[b] = MatrixMultiply(invBindPose[b], ComposeTRSMatrix(framePose[b]));
     }
 
     for (int m = 0; m < model.meshCount; ++m) {
         Mesh& mesh = model.meshes[m];
         if (!mesh.animVertices || !mesh.vertices || !mesh.boneIds || !mesh.boneWeights) continue;
 
-        bool updated = false;
+        const float* __restrict verts = mesh.vertices;
+        float* __restrict animVerts = mesh.animVertices;
+        const float* __restrict norms = mesh.normals;
+        float* __restrict animNorms = mesh.animNormals;
+        const unsigned char* __restrict boneIds = mesh.boneIds;
+        const float* __restrict boneWeights = mesh.boneWeights;
+        const bool hasNorm = (norms != nullptr && animNorms != nullptr);
         const int vCount = mesh.vertexCount;
+        bool updated = false;
+
         for (int v = 0; v < vCount; ++v) {
-            float vx = mesh.vertices[v * 3 + 0];
-            float vy = mesh.vertices[v * 3 + 1];
-            float vz = mesh.vertices[v * 3 + 2];
+            const int v3 = v * 3;
+            const int v4 = v * 4;
+            const float vx = verts[v3 + 0];
+            const float vy = verts[v3 + 1];
+            const float vz = verts[v3 + 2];
 
             float ox = 0.0f, oy = 0.0f, oz = 0.0f;
             float nx = 0.0f, ny = 0.0f, nz = 0.0f;
-            bool hasNorm = (mesh.normals != nullptr && mesh.animNormals != nullptr);
-            float inx = hasNorm ? mesh.normals[v * 3 + 0] : 0.0f;
-            float iny = hasNorm ? mesh.normals[v * 3 + 1] : 1.0f;
-            float inz = hasNorm ? mesh.normals[v * 3 + 2] : 0.0f;
+            const float inx = hasNorm ? norms[v3 + 0] : 0.0f;
+            const float iny = hasNorm ? norms[v3 + 1] : 1.0f;
+            const float inz = hasNorm ? norms[v3 + 2] : 0.0f;
 
+            bool vertUpdated = false;
             for (int j = 0; j < 4; ++j) {
-                float w = mesh.boneWeights[v * 4 + j];
+                const float w = boneWeights[v4 + j];
                 if (w <= 0.0001f) continue;
-                int bid = mesh.boneIds[v * 4 + j];
-                if (bid < 0 || bid >= boneCount) continue;
+                const int bid = boneIds[v4 + j];
+                if (bid >= boneCount) continue;
                 const Matrix& bm = boneMats[bid];
                 ox += (bm.m0 * vx + bm.m4 * vy + bm.m8 * vz + bm.m12) * w;
                 oy += (bm.m1 * vx + bm.m5 * vy + bm.m9 * vz + bm.m13) * w;
                 oz += (bm.m2 * vx + bm.m6 * vy + bm.m10 * vz + bm.m14) * w;
                 if (hasNorm) {
-                    // 3x3 linear part only (no translation on normals!)
                     nx += (bm.m0 * inx + bm.m4 * iny + bm.m8 * inz) * w;
                     ny += (bm.m1 * inx + bm.m5 * iny + bm.m9 * inz) * w;
                     nz += (bm.m2 * inx + bm.m6 * iny + bm.m10 * inz) * w;
                 }
-                updated = true;
+                vertUpdated = true;
             }
 
-            if (updated) {
-                mesh.animVertices[v * 3 + 0] = ox;
-                mesh.animVertices[v * 3 + 1] = oy;
-                mesh.animVertices[v * 3 + 2] = oz;
+            if (vertUpdated) {
+                updated = true;
+                animVerts[v3 + 0] = ox;
+                animVerts[v3 + 1] = oy;
+                animVerts[v3 + 2] = oz;
                 if (hasNorm) {
-                    float nl = std::sqrt(nx * nx + ny * ny + nz * nz);
-                    if (nl > 1e-5f) {
-                        nx /= nl; ny /= nl; nz /= nl;
+                    float nlSq = nx * nx + ny * ny + nz * nz;
+                    if (nlSq > 1e-10f) {
+                        float invNl = 1.0f / std::sqrt(nlSq);
+                        nx *= invNl; ny *= invNl; nz *= invNl;
                     }
-                    mesh.animNormals[v * 3 + 0] = nx;
-                    mesh.animNormals[v * 3 + 1] = ny;
-                    mesh.animNormals[v * 3 + 2] = nz;
+                    animNorms[v3 + 0] = nx;
+                    animNorms[v3 + 1] = ny;
+                    animNorms[v3 + 2] = nz;
                 }
             }
         }
 
         if (updated && mesh.vboId) {
-            rlUpdateVertexBuffer(mesh.vboId[0], mesh.animVertices, vCount * 3 * sizeof(float), 0);
-            if (mesh.animNormals) {
-                rlUpdateVertexBuffer(mesh.vboId[2], mesh.animNormals, vCount * 3 * sizeof(float), 0);
+            rlUpdateVertexBuffer(mesh.vboId[0], animVerts, vCount * 3 * sizeof(float), 0);
+            if (animNorms) {
+                rlUpdateVertexBuffer(mesh.vboId[2], animNorms, vCount * 3 * sizeof(float), 0);
             }
         }
     }
+}
+
+} // namespace
+
+void SkinCharacterModel(Model& model, const ModelAnimation& anim, int frame) {
+    if (model.boneCount <= 0 || !model.bindPose || !anim.framePoses || anim.frameCount <= 0) return;
+    static thread_local std::vector<Matrix> tmpInvBind;
+    tmpInvBind.resize(model.boneCount);
+    for (int b = 0; b < model.boneCount; ++b) {
+        tmpInvBind[b] = MatrixInvert(ComposeTRSMatrix(model.bindPose[b]));
+    }
+    SkinCharacterModelWithInvBind(model, anim, frame, tmpInvBind);
+}
+
+void SkinCharacterRig(CharacterRig& rig, int clip, int frame) {
+    if (!rig.loaded || !rig.anims || clip < 0 || clip >= rig.animCount) return;
+    const ModelAnimation& anim = rig.anims[clip];
+    if (anim.frameCount <= 0) return;
+    frame = ((frame % anim.frameCount) + anim.frameCount) % anim.frameCount;
+    if (rig.lastSkinnedClip == clip && rig.lastSkinnedFrame == frame) return;
+
+    if (static_cast<int>(rig.invBindPose.size()) != rig.model.boneCount && rig.model.bindPose) {
+        rig.invBindPose.resize(rig.model.boneCount);
+        for (int b = 0; b < rig.model.boneCount; ++b) {
+            rig.invBindPose[b] = MatrixInvert(ComposeTRSMatrix(rig.model.bindPose[b]));
+        }
+    }
+    if (rig.invBindPose.empty()) return;
+
+    SkinCharacterModelWithInvBind(rig.model, anim, frame, rig.invBindPose);
+    rig.lastSkinnedClip = clip;
+    rig.lastSkinnedFrame = frame;
 }
 
 namespace {
@@ -131,15 +176,26 @@ Texture2D FinalizeMipTexture(Image& img) {
     return tex;
 }
 
-Texture2D TryLoadPhotoTexture(const std::string& relPath, bool& outOk) {
+Texture2D TryLoadPhotoTexture(const std::string& relPath, bool& outOk, bool smoothTarmac = false) {
     outOk = false;
     std::string full = ResolveAssetPath(relPath);
     if (!std::filesystem::exists(full)) return Texture2D{};
     Image img = LoadImage(full.c_str());
     if (img.data == nullptr) return Texture2D{};
-    // Downscale 1K photos cleanly to 512px if needed for crisp 8GB RAM / UHD 620 cache friendliness
-    if (img.width > 512 || img.height > 512) {
-        ImageResize(&img, 512, 512);
+#ifdef __EMSCRIPTEN__
+    const int maxDim = 512;
+#else
+    const int maxDim = 1024;
+#endif
+    if (img.width > maxDim || img.height > maxDim) {
+        ImageResize(&img, maxDim, maxDim);
+    }
+    if (smoothTarmac) {
+        // Soften harsh raw gravel speckles into sleek, realistic worn Kathmandu blacktop asphalt!
+        ImageFormat(&img, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+        ImageBlurGaussian(&img, 1);
+        ImageColorContrast(&img, -38.0f);
+        ImageColorBrightness(&img, -22);
     }
     outOk = true;
     return FinalizeMipTexture(img);
@@ -615,6 +671,94 @@ Texture2D BuildRoadTextureFallback() {
     return FinalizeMipTexture(img);
 }
 
+Texture2D BuildSidewalkPaverTexture() {
+    const int S = 512;
+    Image img = GenImageColor(S, S, Color{178, 174, 168, 255});
+    unsigned int rng = 551237u;
+    auto nextR = [&]() {
+        rng = rng * 1664525u + 1013904223u;
+        return rng;
+    };
+
+    // Interlocking Kathmandu urban footpath pavers (u = across footpath 0..1, v = along road)
+    // Inner edge (u: 0..0.14): concrete curb coping stone
+    // Middle band (u: 0.14..0.84): interlocking terracotta-brick & concrete-grey Kathmandu block pavers
+    // Tactile guide strip (u: 0.44..0.56): iconic yellow grooved Kathmandu tactile pedestrian strip!
+    const int tileW = 32;
+    const int tileH = 32;
+    for (int y = 0; y < S; ++y) {
+        int row = y / tileH;
+        int ly = y % tileH;
+        for (int x = 0; x < S; ++x) {
+            float u = static_cast<float>(x) / static_cast<float>(S);
+            int noise = static_cast<int>(nextR() % 18) - 9;
+
+            // Concrete curb stone coping along road edge (u < 0.13)
+            if (u < 0.13f) {
+                bool joint = (y % 64 < 3) || (x < 3) || (x >= static_cast<int>(S * 0.13f) - 2);
+                int c = joint ? 112 : (192 + noise);
+                unsigned char v = static_cast<unsigned char>(std::clamp(c, 70, 232));
+                ImageDrawPixel(&img, x, y, Color{v, static_cast<unsigned char>(std::max(0, v - 2)),
+                                                 static_cast<unsigned char>(std::max(0, v - 5)), 255});
+                continue;
+            }
+
+            // Iconic yellow tactile blind-guide tiles running along footpath center!
+            if (u >= 0.43f && u <= 0.55f) {
+                bool seam = (y % 48 < 3) || (u < 0.438f) || (u > 0.542f);
+                bool rib = ((x - static_cast<int>(S * 0.43f)) % 10 < 4);
+                int r = seam ? 128 : (rib ? 236 : 204) + noise / 2;
+                int g = seam ? 112 : (rib ? 192 : 164) + noise / 2;
+                int b = seam ? 52  : (rib ? 44  : 38)  + noise / 3;
+                ImageDrawPixel(&img, x, y, Color{
+                    static_cast<unsigned char>(std::clamp(r, 40, 250)),
+                    static_cast<unsigned char>(std::clamp(g, 40, 220)),
+                    static_cast<unsigned char>(std::clamp(b, 20, 90)), 255
+                });
+                continue;
+            }
+
+            // Interlocking red-terracotta & light-grey Kathmandu cement paver bricks
+            int shiftX = (row % 2) * (tileW / 2);
+            int col = (x + shiftX) / tileW;
+            int lx = (x + shiftX) % tileW;
+            bool mortar = (lx < 2 || ly < 2);
+            bool redBrick = ((row + col) % 2 == 0);
+            int var = static_cast<int>(((row * 31 + col * 17) * 2654435761u) % 19) - 9;
+
+            int r, g, b;
+            if (mortar) {
+                r = 96 + noise / 2;
+                g = 92 + noise / 2;
+                b = 86 + noise / 2;
+            } else if (redBrick) {
+                // Warm weathered Kathmandu brick-paver red
+                r = 166 + var + noise;
+                g = 112 + var / 2 + noise;
+                b = 98 + var / 2 + noise;
+            } else {
+                // Natural light concrete paver grey
+                r = 176 + var + noise;
+                g = 172 + var + noise;
+                b = 166 + var + noise;
+            }
+            // Subtle bevel highlight on top-left edge of each block
+            if (!mortar && (lx == 2 || ly == 2)) {
+                r += 14; g += 14; b += 12;
+            } else if (!mortar && (lx == tileW - 1 || ly == tileH - 1)) {
+                r -= 16; g -= 16; b -= 16;
+            }
+
+            ImageDrawPixel(&img, x, y, Color{
+                static_cast<unsigned char>(std::clamp(r, 48, 240)),
+                static_cast<unsigned char>(std::clamp(g, 44, 236)),
+                static_cast<unsigned char>(std::clamp(b, 40, 232)), 255
+            });
+        }
+    }
+    return FinalizeMipTexture(img);
+}
+
 Texture2D BuildConcreteTextureFallback(unsigned int seed, int baseTone, bool expansionGrid) {
     const int S = 256;
     Image img = GenImageColor(S, S, Color{180, 180, 180, 255});
@@ -763,7 +907,7 @@ void GameAssets::Load(const WorldRenderer& renderer) {
         float yawDeg; // NAN = auto-align longest horizontal axis to +Z
         float pitchDeg;
     };
-    const VehCfg vehicleCfgs[10] = {
+    const VehCfg vehicleCfgs[12] = {
         {"assets/models/maruti_taxi.glb",       4.35f, 180.0f, -90.0f}, // Kathmandu White Maruti taxi (Z-up -> Y-up, front +Z!)
         {"assets/models/microbus.glb",          4.95f, 180.0f, 0.0f},   // Sculpted Kathmandu microbus
         {"assets/models/water_tanker.glb",      6.10f, 0.0f,   0.0f},   // Real sculpted PBR delivery/tanker truck
@@ -774,10 +918,12 @@ void GameAssets::Load(const WorldRenderer& renderer) {
         {"assets/models/nepal_yatayat_bus.glb", 8.80f, 0.0f,   0.0f},   // Iconic Nepal Yatayat (red/blue/white with roof rack)
         {"assets/models/golden_bus.glb",        9.60f, 0.0f,   0.0f},   // Iconic Golden / Mahanagar Yatayat metallic gold bus
         {"assets/models/riddhi_siddhi_bus.glb", 9.40f, 0.0f,   0.0f},   // Iconic Riddhi Siddhi Yatayat white city bus
+        {"assets/models/safa_tempo.glb",        3.25f, 0.0f,   0.0f},   // Iconic Kathmandu 3-wheel electric Safa Tempo
+        {"assets/models/ktm_scooter.glb",       1.92f, 0.0f,   0.0f},   // Iconic Kathmandu commuter scooter + helmeted rider
     };
 
     int okCount = 0;
-    for (int i = 0; i < 10; ++i) {
+    for (int i = 0; i < 12; ++i) {
         if (TryLoadVehicleSpec(vehicleCfgs[i].path, vehicles[i],
                                vehicleCfgs[i].targetLen, vehicleCfgs[i].yawDeg,
                                vehicleCfgs[i].pitchDeg, renderer)) {
@@ -819,22 +965,39 @@ void GameAssets::Load(const WorldRenderer& renderer) {
     hasBaneshworTrafficBooth = TryLoadModel("assets/models/baneshwor_traffic_booth.glb", baneshworTrafficBooth, renderer);
     hasBijulibazarBridge = TryLoadModel("assets/models/bijulibazar_arc_bridge.glb", bijulibazarBridge, renderer);
     hasTiaTerminal = TryLoadModel("assets/models/tia_terminal.glb", tiaTerminal, renderer);
+    hasTiaDomesticTerminal = TryLoadModel("assets/models/tia_domestic_terminal.glb", tiaDomesticTerminal, renderer);
+    hasTiaHangar = TryLoadModel("assets/models/tia_hangar.glb", tiaHangar, renderer);
+    hasTiaCargoComplex = TryLoadModel("assets/models/tia_cargo_complex.glb", tiaCargoComplex, renderer);
+    hasTiaFireStation = TryLoadModel("assets/models/tia_fire_station.glb", tiaFireStation, renderer);
+    hasTiaParkingPlaza = TryLoadModel("assets/models/tia_parking_plaza.glb", tiaParkingPlaza, renderer);
     hasTiaNamasteGate = TryLoadModel("assets/models/tia_namaste_gate.glb", tiaNamasteGate, renderer);
     hasNepalPlane = TryLoadModel("assets/models/nepal_plane.glb", nepalPlane, renderer);
+    hasDomesticPlane = TryLoadModel("assets/models/domestic_plane.glb", domesticPlane, renderer);
+    hasTiaHelicopter = TryLoadModel("assets/models/tia_helicopter.glb", tiaHelicopter, renderer);
     hasKalankiUnderpass = TryLoadModel("assets/models/kalanki_underpass.glb", kalankiUnderpass, renderer);
     hasSansadGuardBooth = TryLoadModel("assets/models/sansad_guard_booth.glb", sansadGuardBooth, renderer);
+    hasNagpokhariNaga = TryLoadModel("assets/models/nagpokhari_naga.glb", nagpokhariNaga, renderer);
+    hasNaxalBhagwati = TryLoadModel("assets/models/naxal_bhagwati.glb", naxalBhagwati, renderer);
+    hasNaxalOfficeChiya = TryLoadModel("assets/models/naxal_office_chiya.glb", naxalOfficeChiya, renderer);
+    hasKamalpokhariPavilion = TryLoadModel("assets/models/kamalpokhari_pavilion.glb", kamalpokhariPavilion, renderer);
+    hasKathmanduFunPark = TryLoadModel("assets/models/kathmandu_fun_park.glb", kathmanduFunPark, renderer);
+    hasShahidGate = TryLoadModel("assets/models/shahid_gate.glb", shahidGate, renderer);
+    hasDashrathStadium = TryLoadModel("assets/models/dashrath_stadium.glb", dashrathStadium, renderer);
+    hasLiverpoolCollege = TryLoadModel("assets/models/liverpool_college.glb", liverpoolCollege, renderer);
 
     hasStreetLamp = TryLoadModel("assets/models/streetlamp.glb", streetLamp, renderer);
     hasKtmTree = TryLoadModel("assets/models/ktm_tree.glb", ktmTree, renderer);
     hasBandaBarricade = TryLoadModel("assets/models/banda_barricade.glb", bandaBarricade, renderer);
+    hasBusStand = TryLoadModel("assets/models/bus_stand.glb", busStand, renderer);
 
     facadeLitTex = BuildFacadeTexture(false);
     facadeDarkTex = BuildFacadeTexture(true);
     shopfrontTex = BuildShopfrontTexture();
 
     bool okRoad = false, okRoof = false, okGround = false;
-    roadTex = TryLoadPhotoTexture("assets/textures/road_asphalt.jpg", okRoad);
+    roadTex = TryLoadPhotoTexture("assets/textures/road_asphalt.jpg", okRoad, true);
     if (!okRoad) roadTex = BuildRoadTextureFallback();
+    sidewalkTex = BuildSidewalkPaverTexture();
 
     roofTex = TryLoadPhotoTexture("assets/textures/roof_concrete.jpg", okRoof);
     if (!okRoof) roofTex = BuildConcreteTextureFallback(77113u, 196, true);
@@ -848,18 +1011,23 @@ void GameAssets::Load(const WorldRenderer& renderer) {
                   hasNarayanhitiPalace + hasMaitigharMandala + hasSajanGarage + hasThamelArch +
                   hasDharahara + hasGhantaghar + hasAsanTemple + hasBoudhanath + hasSwayambhunath +
                   hasBaneshworAkashePul + hasEverestHotel + hasEyeplexMall + hasBaneshworTrafficBooth +
-                  hasBijulibazarBridge + hasTiaTerminal + hasTiaNamasteGate + hasNepalPlane +
-                  hasKalankiUnderpass + hasSansadGuardBooth;
+                  hasBijulibazarBridge + hasTiaTerminal + hasTiaDomesticTerminal + hasTiaHangar +
+                  hasTiaCargoComplex + hasTiaFireStation + hasTiaParkingPlaza + hasTiaNamasteGate +
+                  hasNepalPlane + hasDomesticPlane + hasTiaHelicopter +
+                  hasKalankiUnderpass + hasSansadGuardBooth +
+                  hasNagpokhariNaga + hasNaxalBhagwati + hasNaxalOfficeChiya +
+                  hasKamalpokhariPavilion + hasKathmanduFunPark +
+                  hasShahidGate + hasDashrathStadium + hasLiverpoolCollege;
     loaded = true;
-    std::cout << "[Assets] Loaded " << okCount << "/10 real vehicle .glbs (white KTM taxi, Nepal Police van, 4 KTM bus lines), "
+    std::cout << "[Assets] Loaded " << okCount << "/12 real vehicle .glbs (incl. Safa Tempo & Scooter), "
               << charCount << "/4 rigged human .glbs, "
-              << lmCount << "/22 hero Kathmandu landmarks, "
-              << "Photo PBR textures (road=" << okRoad << ", roof=" << okRoof << ", ground=" << okGround << ").\n";
+              << lmCount << "/37 hero Kathmandu landmarks, busStand=" << hasBusStand
+              << ", Photo PBR textures (road=" << okRoad << ", roof=" << okRoof << ", ground=" << okGround << ").\n";
 }
 
 void GameAssets::Unload() {
     if (!loaded) return;
-    for (int i = 0; i < 10; ++i) {
+    for (int i = 0; i < 12; ++i) {
         if (vehicles[i].loaded) {
             UnloadModel(vehicles[i].model);
             vehicles[i].loaded = false;
@@ -894,18 +1062,35 @@ void GameAssets::Unload() {
     if (hasBaneshworTrafficBooth) { UnloadModel(baneshworTrafficBooth); hasBaneshworTrafficBooth = false; }
     if (hasBijulibazarBridge) { UnloadModel(bijulibazarBridge); hasBijulibazarBridge = false; }
     if (hasTiaTerminal) { UnloadModel(tiaTerminal); hasTiaTerminal = false; }
+    if (hasTiaDomesticTerminal) { UnloadModel(tiaDomesticTerminal); hasTiaDomesticTerminal = false; }
+    if (hasTiaHangar) { UnloadModel(tiaHangar); hasTiaHangar = false; }
+    if (hasTiaCargoComplex) { UnloadModel(tiaCargoComplex); hasTiaCargoComplex = false; }
+    if (hasTiaFireStation) { UnloadModel(tiaFireStation); hasTiaFireStation = false; }
+    if (hasTiaParkingPlaza) { UnloadModel(tiaParkingPlaza); hasTiaParkingPlaza = false; }
     if (hasTiaNamasteGate) { UnloadModel(tiaNamasteGate); hasTiaNamasteGate = false; }
     if (hasNepalPlane) { UnloadModel(nepalPlane); hasNepalPlane = false; }
+    if (hasDomesticPlane) { UnloadModel(domesticPlane); hasDomesticPlane = false; }
+    if (hasTiaHelicopter) { UnloadModel(tiaHelicopter); hasTiaHelicopter = false; }
     if (hasKalankiUnderpass) { UnloadModel(kalankiUnderpass); hasKalankiUnderpass = false; }
     if (hasSansadGuardBooth) { UnloadModel(sansadGuardBooth); hasSansadGuardBooth = false; }
+    if (hasNagpokhariNaga) { UnloadModel(nagpokhariNaga); hasNagpokhariNaga = false; }
+    if (hasNaxalBhagwati) { UnloadModel(naxalBhagwati); hasNaxalBhagwati = false; }
+    if (hasNaxalOfficeChiya) { UnloadModel(naxalOfficeChiya); hasNaxalOfficeChiya = false; }
+    if (hasKamalpokhariPavilion) { UnloadModel(kamalpokhariPavilion); hasKamalpokhariPavilion = false; }
+    if (hasKathmanduFunPark) { UnloadModel(kathmanduFunPark); hasKathmanduFunPark = false; }
+    if (hasShahidGate) { UnloadModel(shahidGate); hasShahidGate = false; }
+    if (hasDashrathStadium) { UnloadModel(dashrathStadium); hasDashrathStadium = false; }
+    if (hasLiverpoolCollege) { UnloadModel(liverpoolCollege); hasLiverpoolCollege = false; }
     if (hasStreetLamp) { UnloadModel(streetLamp); hasStreetLamp = false; }
     if (hasKtmTree) { UnloadModel(ktmTree); hasKtmTree = false; }
     if (hasBandaBarricade) { UnloadModel(bandaBarricade); hasBandaBarricade = false; }
+    if (hasBusStand) { UnloadModel(busStand); hasBusStand = false; }
 
     UnloadTexture(facadeLitTex);
     UnloadTexture(facadeDarkTex);
     UnloadTexture(shopfrontTex);
     UnloadTexture(roadTex);
+    UnloadTexture(sidewalkTex);
     UnloadTexture(roofTex);
     UnloadTexture(groundTex);
     UnloadTexture(billboardTex);
@@ -914,7 +1099,7 @@ void GameAssets::Unload() {
 
 const VehicleModelSpec* GameAssets::GetVehicleSpec(VehicleType type) const {
     int idx = static_cast<int>(type);
-    if (idx >= 0 && idx < 10 && vehicles[idx].loaded) {
+    if (idx >= 0 && idx < 12 && vehicles[idx].loaded) {
         return &vehicles[idx];
     }
     return nullptr;

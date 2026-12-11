@@ -94,17 +94,21 @@ Vector3 Blend3(Vector3 dayV, Vector3 duskV, Vector3 nightV, float wDay, float wD
 bool WorldRenderer::Init(int screenW, int screenH) {
     std::string worldVS = ResolveShaderPath("assets/shaders/world.vs");
     std::string worldFS = ResolveShaderPath("assets/shaders/world.fs");
+    std::string waterVS = ResolveShaderPath("assets/shaders/water.vs");
+    std::string waterFS = ResolveShaderPath("assets/shaders/water.fs");
     std::string skyVS = ResolveShaderPath("assets/shaders/sky.vs");
     std::string skyFS = ResolveShaderPath("assets/shaders/sky.fs");
     std::string bloomFS = ResolveShaderPath("assets/shaders/bloom_extract.fs");
     std::string postFS = ResolveShaderPath("assets/shaders/post.fs");
 
     worldShader_ = LoadCompatShader(worldVS.c_str(), worldFS.c_str());
+    waterShader_ = LoadCompatShader(waterVS.c_str(), waterFS.c_str());
     skyShader_ = LoadCompatShader(skyVS.c_str(), skyFS.c_str());
     bloomShader_ = LoadCompatShader(nullptr, bloomFS.c_str());
     postShader_ = LoadCompatShader(nullptr, postFS.c_str());
 
-    if (worldShader_.id == 0 || skyShader_.id == 0 || bloomShader_.id == 0 || postShader_.id == 0) {
+    if (worldShader_.id == 0 || waterShader_.id == 0 || skyShader_.id == 0 ||
+        bloomShader_.id == 0 || postShader_.id == 0) {
         std::cerr << "[Renderer] Failed to load one or more shaders!\n";
         return false;
     }
@@ -136,8 +140,36 @@ bool WorldRenderer::Init(int screenW, int screenH) {
     locLightPosRange_ = GetShaderLocation(worldShader_, "lightPosRange");
     locLightColorInt_ = GetShaderLocation(worldShader_, "lightColorInt");
 
+    waterShader_.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(waterShader_, "matModel");
+    waterShader_.locs[SHADER_LOC_MATRIX_NORMAL] = GetShaderLocation(waterShader_, "matNormal");
+    waterShader_.locs[SHADER_LOC_VECTOR_VIEW] = GetShaderLocation(waterShader_, "viewPos");
+
+    locWaterShadowMap_ = GetShaderLocation(waterShader_, "shadowMap");
+    locWaterShadowRes_ = GetShaderLocation(waterShader_, "shadowMapResolution");
+    locWaterShadowQuality_ = GetShaderLocation(waterShader_, "shadowQuality");
+    locWaterLightVP_ = GetShaderLocation(waterShader_, "lightVP");
+    locWaterViewPos_ = GetShaderLocation(waterShader_, "viewPos");
+    locWaterSunDir_ = GetShaderLocation(waterShader_, "sunDir");
+    locWaterSunColor_ = GetShaderLocation(waterShader_, "sunColor");
+    locWaterSkyAmbient_ = GetShaderLocation(waterShader_, "skyAmbient");
+    locWaterGroundAmbient_ = GetShaderLocation(waterShader_, "groundAmbient");
+    locWaterSkyHorizon_ = GetShaderLocation(waterShader_, "skyHorizonColor");
+    locWaterFogColor_ = GetShaderLocation(waterShader_, "fogColor");
+    locWaterFogSunColor_ = GetShaderLocation(waterShader_, "fogHorizonSunColor");
+    locWaterFogDensity_ = GetShaderLocation(waterShader_, "fogDensity");
+    locWaterTime_ = GetShaderLocation(waterShader_, "timeSec");
+    locWaterDayFactor_ = GetShaderLocation(waterShader_, "dayFactor");
+    locWaterSunsetFactor_ = GetShaderLocation(waterShader_, "sunsetFactor");
+    locWaterNightFactor_ = GetShaderLocation(waterShader_, "nightFactor");
+    locWaterLoadShedding_ = GetShaderLocation(waterShader_, "loadShedding");
+    locWaterRainWetness_ = GetShaderLocation(waterShader_, "rainWetness");
+    locWaterNumLights_ = GetShaderLocation(waterShader_, "numLights");
+    locWaterLightPosRange_ = GetShaderLocation(waterShader_, "lightPosRange");
+    locWaterLightColorInt_ = GetShaderLocation(waterShader_, "lightColorInt");
+
     int shadowRes = kShadowRes;
     SetShaderValue(worldShader_, locShadowRes_, &shadowRes, SHADER_UNIFORM_INT);
+    SetShaderValue(waterShader_, locWaterShadowRes_, &shadowRes, SHADER_UNIFORM_INT);
 
     locSkySunDir_ = GetShaderLocation(skyShader_, "sunDir");
     locSkyTime_ = GetShaderLocation(skyShader_, "timeSec");
@@ -150,6 +182,7 @@ bool WorldRenderer::Init(int screenW, int screenH) {
 
     locPostBloomTex_ = GetShaderLocation(postShader_, "bloomTex");
     locPostBloomTexel_ = GetShaderLocation(postShader_, "bloomTexelSize");
+    locPostSceneTexel_ = GetShaderLocation(postShader_, "sceneTexelSize");
     locPostBloomEnabled_ = GetShaderLocation(postShader_, "bloomEnabled");
     locPostNightFactor_ = GetShaderLocation(postShader_, "nightFactor");
     locPostLoadShedding_ = GetShaderLocation(postShader_, "loadShedding");
@@ -172,7 +205,7 @@ bool WorldRenderer::Init(int screenW, int screenH) {
     sunDir_ = Vector3Normalize({-0.68f, 0.34f, -0.65f});
     lightVP_ = MatrixIdentity();
     ready_ = true;
-    std::cout << "[Renderer] Initialized KTM Engine 2.5 (GLSL 330 + Bump/Wet Reflections + "
+    std::cout << "[Renderer] Initialized KTM Engine 2.6 (GLSL 330 + Animated River/Pond Water Shader + "
               << "Dynamic ToD Sky + Quarter-Res Bloom + " << kShadowRes << "px Shadows).\n";
     return true;
 }
@@ -187,6 +220,7 @@ void WorldRenderer::Shutdown() {
     if (sceneTarget_.id > 0) UnloadRenderTexture(sceneTarget_);
     if (bloomTarget_.id > 0) UnloadRenderTexture(bloomTarget_);
     UnloadShader(worldShader_);
+    UnloadShader(waterShader_);
     UnloadShader(skyShader_);
     UnloadShader(bloomShader_);
     UnloadShader(postShader_);
@@ -220,6 +254,24 @@ void WorldRenderer::ApplyWorldShader(Model& model) const {
     for (int i = 0; i < model.materialCount; ++i) {
         model.materials[i].shader = worldShader_;
     }
+}
+
+void WorldRenderer::ApplyWaterShader(Model& model) const {
+    if (!ready_) return;
+    for (int i = 0; i < model.materialCount; ++i) {
+        model.materials[i].shader = waterShader_;
+    }
+}
+
+void WorldRenderer::BindWaterShadowMap() const {
+    if (!ready_ || shadowMap_.id == 0) return;
+    rlDrawRenderBatchActive();
+    rlEnableShader(waterShader_.id);
+    int slot = 10;
+    rlActiveTextureSlot(slot);
+    rlEnableTexture(shadowMap_.depth.id);
+    rlSetUniform(locWaterShadowMap_, &slot, SHADER_UNIFORM_INT, 1);
+    rlActiveTextureSlot(0);
 }
 
 void WorldRenderer::UpdateFrame(const Camera3D& cam, Vector2 /*focusPos*/, float timeSec,
@@ -293,13 +345,13 @@ void WorldRenderer::UpdateFrame(const Camera3D& cam, Vector2 /*focusPos*/, float
     Vector3 moonDir = Vector3Normalize({0.42f, 0.68f, -0.60f});
     sunDir_ = Vector3Normalize(LerpVec3(solarDir, moonDir, wNight));
 
-    // Lighting palettes for Day, Golden Sunset, Night + Monsoon Rain attenuation
-    Vector3 sunCol = Blend3({1.34f, 1.28f, 1.18f}, {1.40f, 0.92f, 0.58f}, {0.20f, 0.27f, 0.46f}, wDay, wSunset, wNight);
-    Vector3 skyAmb = Blend3({0.52f, 0.62f, 0.78f}, {0.34f, 0.39f, 0.56f}, {0.06f, 0.09f, 0.17f}, wDay, wSunset, wNight);
-    Vector3 gndAmb = Blend3({0.36f, 0.34f, 0.30f}, {0.30f, 0.22f, 0.17f}, {0.045f, 0.048f, 0.072f}, wDay, wSunset, wNight);
-    Vector3 skyHor = Blend3({0.78f, 0.84f, 0.90f}, {0.95f, 0.56f, 0.31f}, {0.10f, 0.13f, 0.20f}, wDay, wSunset, wNight);
-    Vector3 fogCol = Blend3({0.70f, 0.78f, 0.86f}, {0.64f, 0.48f, 0.43f}, {0.06f, 0.08f, 0.13f}, wDay, wSunset, wNight);
-    Vector3 fogSun = Blend3({0.95f, 0.92f, 0.82f}, {0.98f, 0.62f, 0.36f}, {0.14f, 0.18f, 0.28f}, wDay, wSunset, wNight);
+    // Lighting palettes for Day, Golden Sunset, Night + Monsoon Rain attenuation (crisp sunlit contrast + warm Kathmandu terracotta bounce!)
+    Vector3 sunCol = Blend3({1.44f, 1.34f, 1.18f}, {1.46f, 0.90f, 0.54f}, {0.20f, 0.27f, 0.46f}, wDay, wSunset, wNight);
+    Vector3 skyAmb = Blend3({0.46f, 0.59f, 0.79f}, {0.32f, 0.37f, 0.56f}, {0.06f, 0.09f, 0.17f}, wDay, wSunset, wNight);
+    Vector3 gndAmb = Blend3({0.38f, 0.32f, 0.26f}, {0.32f, 0.22f, 0.16f}, {0.045f, 0.048f, 0.072f}, wDay, wSunset, wNight);
+    Vector3 skyHor = Blend3({0.80f, 0.85f, 0.91f}, {0.96f, 0.55f, 0.30f}, {0.10f, 0.13f, 0.20f}, wDay, wSunset, wNight);
+    Vector3 fogCol = Blend3({0.71f, 0.79f, 0.87f}, {0.64f, 0.47f, 0.42f}, {0.06f, 0.08f, 0.13f}, wDay, wSunset, wNight);
+    Vector3 fogSun = Blend3({0.98f, 0.92f, 0.80f}, {0.99f, 0.60f, 0.34f}, {0.14f, 0.18f, 0.28f}, wDay, wSunset, wNight);
 
     // Monsoon storm overcast dampens direct sun and shifts haze to misty Kathmandu slate-blue
     if (rainWetness_ > 0.001f) {
@@ -309,7 +361,7 @@ void WorldRenderer::UpdateFrame(const Camera3D& cam, Vector2 /*focusPos*/, float
         skyHor = LerpVec3(skyHor, rainFog, rainWetness_ * 0.72f);
     }
 
-    float fogDens = 0.00145f + 0.00055f * wSunset + 0.00145f * wNight + 0.0019f * rainWetness_;
+    float fogDens = 0.00138f + 0.00055f * wSunset + 0.00145f * wNight + 0.0019f * rainWetness_;
 
     Vector3 viewPos = cam.position;
     int effectiveShadowQ = (shadowMap_.id > 0) ? graphicsQuality_ : 0;
@@ -347,6 +399,27 @@ void WorldRenderer::UpdateFrame(const Camera3D& cam, Vector2 /*focusPos*/, float
     SetShaderValueV(worldShader_, locLightPosRange_, posRange, SHADER_UNIFORM_VEC4, kMaxLights);
     SetShaderValueV(worldShader_, locLightColorInt_, colInt, SHADER_UNIFORM_VEC4, kMaxLights);
 
+    // Upload synchronized uniforms to the dedicated animated river/pond water shader!
+    SetShaderValue(waterShader_, locWaterShadowQuality_, &effectiveShadowQ, SHADER_UNIFORM_INT);
+    SetShaderValue(waterShader_, locWaterViewPos_, &viewPos, SHADER_UNIFORM_VEC3);
+    SetShaderValue(waterShader_, locWaterSunDir_, &sunDir_, SHADER_UNIFORM_VEC3);
+    SetShaderValue(waterShader_, locWaterSunColor_, &sunCol, SHADER_UNIFORM_VEC3);
+    SetShaderValue(waterShader_, locWaterSkyAmbient_, &skyAmb, SHADER_UNIFORM_VEC3);
+    SetShaderValue(waterShader_, locWaterGroundAmbient_, &gndAmb, SHADER_UNIFORM_VEC3);
+    SetShaderValue(waterShader_, locWaterSkyHorizon_, &skyHor, SHADER_UNIFORM_VEC3);
+    SetShaderValue(waterShader_, locWaterFogColor_, &fogCol, SHADER_UNIFORM_VEC3);
+    SetShaderValue(waterShader_, locWaterFogSunColor_, &fogSun, SHADER_UNIFORM_VEC3);
+    SetShaderValue(waterShader_, locWaterFogDensity_, &fogDens, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(waterShader_, locWaterTime_, &timeSec, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(waterShader_, locWaterDayFactor_, &wDay, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(waterShader_, locWaterSunsetFactor_, &wSunset, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(waterShader_, locWaterNightFactor_, &wNight, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(waterShader_, locWaterLoadShedding_, &loadSheddingBlend_, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(waterShader_, locWaterRainWetness_, &rainWetness_, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(waterShader_, locWaterNumLights_, &count, SHADER_UNIFORM_INT);
+    SetShaderValueV(waterShader_, locWaterLightPosRange_, posRange, SHADER_UNIFORM_VEC4, kMaxLights);
+    SetShaderValueV(waterShader_, locWaterLightColorInt_, colInt, SHADER_UNIFORM_VEC4, kMaxLights);
+
     // Update procedural Himalayan sky shader uniforms
     SetShaderValue(skyShader_, locSkySunDir_, &sunDir_, SHADER_UNIFORM_VEC3);
     SetShaderValue(skyShader_, locSkyTime_, &timeSec, SHADER_UNIFORM_FLOAT);
@@ -359,7 +432,7 @@ void WorldRenderer::UpdateFrame(const Camera3D& cam, Vector2 /*focusPos*/, float
 void WorldRenderer::BeginShadowPass(Vector2 focusPos, float focusY) {
     if (!ready_ || graphicsQuality_ <= 0 || shadowMap_.id == 0) return;
 
-    float snap = 2.0f;
+    float snap = 1.0f;
     float sx = std::floor(focusPos.x / snap) * snap;
     float sy = std::floor(focusY / snap) * snap;
     float sz = std::floor(focusPos.y / snap) * snap;
@@ -372,7 +445,7 @@ void WorldRenderer::BeginShadowPass(Vector2 focusPos, float focusY) {
         sz + sunDir_.z * 160.0f,
     };
     lightCam.up = {0.0f, 1.0f, 0.0f};
-    lightCam.fovy = 118.0f;
+    lightCam.fovy = 84.0f;
     lightCam.projection = CAMERA_ORTHOGRAPHIC;
 
     int passFlag = 1;
@@ -394,6 +467,7 @@ void WorldRenderer::EndShadowPass() {
     int passFlag = 0;
     SetShaderValue(worldShader_, locShadowPass_, &passFlag, SHADER_UNIFORM_INT);
     SetShaderValueMatrix(worldShader_, locLightVP_, lightVP_);
+    SetShaderValueMatrix(waterShader_, locWaterLightVP_, lightVP_);
 }
 
 void WorldRenderer::BeginScenePass(const Camera3D& cam) {
@@ -403,11 +477,13 @@ void WorldRenderer::BeginScenePass(const Camera3D& cam) {
     ClearBackground(Color{16, 18, 26, 255});
 
     if (shadowMap_.id > 0) {
-        rlEnableShader(worldShader_.id);
         int slot = 10;
         rlActiveTextureSlot(slot);
         rlEnableTexture(shadowMap_.depth.id);
+        rlEnableShader(worldShader_.id);
         rlSetUniform(locShadowMap_, &slot, SHADER_UNIFORM_INT, 1);
+        rlEnableShader(waterShader_.id);
+        rlSetUniform(locWaterShadowMap_, &slot, SHADER_UNIFORM_INT, 1);
         rlActiveTextureSlot(0);
     }
 
@@ -488,13 +564,18 @@ void WorldRenderer::DrawPostProcessedToScreen(float damageFlash) const {
         EndTextureMode();
     }
 
-    // Final Composite Pass: Scene + Upsampled Quarter-Res Bloom + ACES Tone Map + Color Grade!
+    // Final Composite Pass: Scene + CAS Sharpening + Upsampled Quarter-Res Bloom + ACES Tone Map + Color Grade!
     float bloomTexel[2] = {
         1.0f / static_cast<float>(bloomTarget_.texture.width),
         1.0f / static_cast<float>(bloomTarget_.texture.height),
     };
+    float sceneTexel[2] = {
+        1.0f / static_cast<float>(std::max(1, targetW_)),
+        1.0f / static_cast<float>(std::max(1, targetH_)),
+    };
     float bloomFlag = doBloom ? 1.0f : 0.0f;
     SetShaderValue(postShader_, locPostBloomTexel_, bloomTexel, SHADER_UNIFORM_VEC2);
+    SetShaderValue(postShader_, locPostSceneTexel_, sceneTexel, SHADER_UNIFORM_VEC2);
     SetShaderValue(postShader_, locPostBloomEnabled_, &bloomFlag, SHADER_UNIFORM_FLOAT);
     SetShaderValue(postShader_, locPostNightFactor_, &nightFactor_, SHADER_UNIFORM_FLOAT);
     SetShaderValue(postShader_, locPostLoadShedding_, &loadSheddingBlend_, SHADER_UNIFORM_FLOAT);

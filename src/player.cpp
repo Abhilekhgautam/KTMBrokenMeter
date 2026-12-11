@@ -73,9 +73,11 @@ bool TryRecyclePedestrianNearby(NPC& ped, Vector2 focus, const CityMap& city,
             float distP = std::hypot(sp.x - focus.x, sp.y - focus.y);
             if (distP < minDist || distP > maxDist) continue;
             if (city.IsPointOnRoadAsphalt(sp, 0.55f)) continue;
+            if (city.IsPointInWater(sp, 0.75f)) continue;
 
             city.ResolveCircleCollision(sp, 0.55f);
             if (city.IsPointOnRoadAsphalt(sp, 0.35f)) continue;
+            if (city.IsPointInWater(sp, 0.35f)) continue;
 
             ped.pos = sp;
             ped.walkRoadIdx = ri;
@@ -108,9 +110,13 @@ void UpdatePlayerAndNPCs(WorldState& world, const CityMap& city, SoundEngine& au
             Vehicle& v = world.vehicles[p.vehicleIdx];
             float sideX = std::cos(v.heading);
             float sideZ = -std::sin(v.heading);
+            p.onFlyover = v.onFlyover;
             p.pos = {v.pos.x + sideX * (v.width * 0.85f + 0.6f),
                      v.pos.y + sideZ * (v.width * 0.85f + 0.6f)};
-            city.ResolveCircleCollision(p.pos, 0.55f);
+            city.ResolveCircleCollision(p.pos, 0.55f, nullptr, p.onFlyover);
+            if (!p.onFlyover && city.IsPointInWater(p.pos, 0.0f)) {
+                p.pos = v.pos;
+            }
             p.heading = v.heading;
             p.vehicleIdx = -1;
         } else {
@@ -118,6 +124,10 @@ void UpdatePlayerAndNPCs(WorldState& world, const CityMap& city, SoundEngine& au
             float bestDist = 5.0f;
             for (int i = 0; i < static_cast<int>(world.vehicles.size()); ++i) {
                 if (world.vehicles[i].smashed) continue;
+                if (world.vehicles[i].onFlyover != p.onFlyover &&
+                    city.GetFlyoverDeckLift(p.pos.x, p.pos.y) > 2.2f) {
+                    continue;
+                }
                 float d = std::hypot(world.vehicles[i].pos.x - p.pos.x,
                                      world.vehicles[i].pos.y - p.pos.y);
                 if (d < bestDist) {
@@ -128,6 +138,7 @@ void UpdatePlayerAndNPCs(WorldState& world, const CityMap& city, SoundEngine& au
             if (bestIdx >= 0) {
                 p.vehicleIdx = bestIdx;
                 Vehicle& v = world.vehicles[bestIdx];
+                p.onFlyover = v.onFlyover;
                 if (v.isAI) {
                     v.isAI = false;
                     v.isHostile = false;
@@ -162,6 +173,7 @@ void UpdatePlayerAndNPCs(WorldState& world, const CityMap& city, SoundEngine& au
         const Vehicle& v = world.vehicles[p.vehicleIdx];
         p.pos = v.pos;
         p.heading = v.heading;
+        p.onFlyover = v.onFlyover;
         p.moveSpeed = 0.0f;
     } else if (canAct) {
         float fwdInput = world.touch.fwd;
@@ -192,7 +204,11 @@ void UpdatePlayerAndNPCs(WorldState& world, const CityMap& city, SoundEngine& au
             p.heading = std::atan2(worldX, worldZ);
             p.moveSpeed = speed;
             p.walkCycle += speed * dt * 1.95f;
-            city.ResolveCircleCollision(p.pos, 0.55f);
+            city.UpdateFlyoverLayer(p.pos, p.onFlyover);
+            city.ResolveCircleCollision(p.pos, 0.55f, nullptr, p.onFlyover);
+            if (!p.onFlyover && city.IsPointInWater(p.pos, 0.0f)) {
+                p.pos = city.FindNearestRoadPoint(p.pos, true);
+            }
         } else {
             p.moveSpeed *= std::max(0.0f, 1.0f - 10.0f * dt);
         }
@@ -375,7 +391,8 @@ void UpdatePlayerAndNPCs(WorldState& world, const CityMap& city, SoundEngine& au
             float distP = std::hypot(dxP, dzP);
 
             // GTA-style live pedestrian streaming across the full 10 km Ring Road!
-            if (distP > 155.0f) {
+            // Pinned crowd NPCs (e.g. TIA airport travelers & ground crew) stay permanently at their post.
+            if (!npc.isPinned && !npc.isYangoPassenger && distP > 155.0f) {
                 bool fastTravel = (distP > 300.0f);
                 int budget = fastTravel ? 14 : 3;
                 if (pedsRecycledThisFrame < budget) {
@@ -487,6 +504,41 @@ void UpdatePlayerAndNPCs(WorldState& world, const CityMap& city, SoundEngine& au
                         } else {
                             npc.moveSpeed = 0.0f;
                         }
+                    }
+                } else if (npc.isPinned) {
+                    // Pinned TIA airport crowd: waiting families stand/chat; travelers & crew stroll gently near homePos
+                    Vector2 target = npc.homePos;
+                    if (npc.wanderRadius > 0.5f) {
+                        double phase = static_cast<double>(npc.homePos.x) * 0.13 +
+                                       static_cast<double>(npc.homePos.y) * 0.17;
+                        int stepBucket = static_cast<int>(std::floor((GetTime() + phase) / 6.5));
+                        float ang = static_cast<float>(stepBucket) * 2.18f + static_cast<float>(phase);
+                        // Pause every 4th bucket as if checking phone/luggage/flight board
+                        if ((stepBucket & 3) != 0) {
+                            float rad = npc.wanderRadius * (0.45f + 0.55f * std::abs(std::sin(ang * 1.7f)));
+                            target.x += std::cos(ang) * rad;
+                            target.y += std::sin(ang) * rad;
+                        }
+                    }
+                    float dx = target.x - npc.pos.x;
+                    float dz = target.y - npc.pos.y;
+                    float dist = std::hypot(dx, dz);
+                    if (dist > 0.65f) {
+                        float spd = (npc.wanderRadius > 0.5f) ? 1.25f : 1.55f;
+                        Vector2 stepPos{
+                            npc.pos.x + (dx / dist) * spd * dt,
+                            npc.pos.y + (dz / dist) * spd * dt
+                        };
+                        if (!city.IsPointOnRoadAsphalt(stepPos, 0.35f)) {
+                            npc.pos = stepPos;
+                            npc.heading = std::atan2(dx, dz);
+                            npc.moveSpeed = spd;
+                            npc.walkCycle += spd * dt * 2.10f;
+                        } else {
+                            npc.moveSpeed *= std::max(0.0f, 1.0f - 8.0f * dt);
+                        }
+                    } else {
+                        npc.moveSpeed *= std::max(0.0f, 1.0f - 8.0f * dt);
                     }
                 } else if (npc.walkRoadIdx >= 0 && npc.walkRoadIdx < static_cast<int>(roads.size())) {
                     const auto& r = roads[npc.walkRoadIdx];
@@ -765,8 +817,8 @@ void DrawCharacter3D(const CityMap& city, const GameAssets& assets,
                      float walkCycle, float moveSpeed,
                      float punchAnim, float hitFlash, bool isPlayer,
                      bool shadowOnly, bool updateAnim, bool downed,
-                     PlayerWeapon equippedWeapon) {
-    float gy = city.GetTerrainHeight(pos.x, pos.y);
+                     PlayerWeapon equippedWeapon, bool onFlyover) {
+    float gy = city.GetSurfaceHeight(pos.x, pos.y, onFlyover);
 
     // Fast 32-tri shadow proxy in Pass 1 (casts identical crisp human shadow at 1% vertex cost!)
     if (shadowOnly) {
@@ -854,7 +906,11 @@ void DrawCharacter3D(const CityMap& city, const GameAssets& assets,
                 double phase = GetTime() * 24.0 + static_cast<double>(pos.x) * 0.7 + static_cast<double>(pos.y) * 0.5;
                 frame = static_cast<int>(std::fmod(std::abs(phase), static_cast<double>(fc))) % fc;
             }
-            SkinCharacterModel(rig->model, rig->anims[clip], frame);
+            if (!isPlayer) {
+                // Quantize distant/crowd NPC frames to even frames (~15 Hz pose updates -> halves VBO re-uploads)
+                frame &= ~1;
+            }
+            SkinCharacterRig(*rig, clip, frame);
         }
 
         renderer.SetMaterialProps(0.68f, 0.16f, 0, false);
@@ -897,12 +953,85 @@ void DrawCharacter3D(const CityMap& city, const GameAssets& assets,
 
 void DrawNPCs3D(const WorldState& world, const CityMap& city, const GameAssets& assets,
                 const WorldRenderer& renderer, bool shadowOnly) {
-    const float maxR = shadowOnly ? 60.0f : 115.0f;
+    const float maxR = shadowOnly ? 55.0f : 135.0f;
     const float maxRSq = maxR * maxR;
-    const float nearAnimSq = 28.0f * 28.0f;
     const Vector2 focus = world.player.pos;
-    bool distantRigSkinned[static_cast<int>(CharacterModelId::Count)] = {};
 
+    auto pickRigId = [](const NPC& npc, size_t i) -> CharacterModelId {
+        if (npc.role == NPCRole::LoanSharkGoon || npc.role == NPCRole::PoliceOfficer) {
+            return CharacterModelId::Goon;
+        }
+        if (npc.role == NPCRole::Ally || npc.role == NPCRole::BarManager) {
+            return CharacterModelId::Maya;
+        }
+        if (npc.isYangoPassenger) {
+            return (i % 2 == 0) ? CharacterModelId::Bikram : CharacterModelId::Woman;
+        }
+        static const CharacterModelId kCivPool[4] = {
+            CharacterModelId::Woman,
+            CharacterModelId::Bikram,
+            CharacterModelId::Maya,
+            CharacterModelId::Goon
+        };
+        return kCivPool[i % 4];
+    };
+
+    // Phase 1: Pre-skin each used character rig AT MOST ONCE before any DrawModelEx call.
+    // Updating a shared VBO between DrawModelEx calls forces an implicit OpenGL pipeline stall on Mesa Intel!
+    if (!shadowOnly) {
+        constexpr int kRigCount = static_cast<int>(CharacterModelId::Count);
+        int bestNpcForRig[kRigCount] = {-1, -1, -1, -1};
+        float bestScoreForRig[kRigCount] = {1e18f, 1e18f, 1e18f, 1e18f};
+
+        for (size_t i = 0; i < world.npcs.size(); ++i) {
+            const auto& npc = world.npcs[i];
+            if (!npc.alive || !npc.active || npc.downedTimer > 0.0f) continue;
+            float dx = npc.pos.x - focus.x;
+            float dz = npc.pos.y - focus.y;
+            float dSq = dx * dx + dz * dz;
+            if (dSq > maxRSq) continue;
+            int rIdx = static_cast<int>(pickRigId(npc, i));
+            // Prefer close moving NPCs so crowds animate naturally while sharing 1 zero-stall pose per rig
+            float score = dSq * ((npc.moveSpeed > 0.35f) ? 0.35f : 1.0f);
+            if (score < bestScoreForRig[rIdx]) {
+                bestScoreForRig[rIdx] = score;
+                bestNpcForRig[rIdx] = static_cast<int>(i);
+            }
+        }
+
+        double now = GetTime();
+        for (int rIdx = 0; rIdx < kRigCount; ++rIdx) {
+            int npcIdx = bestNpcForRig[rIdx];
+            if (npcIdx < 0) continue;
+            CharacterRig* rig = assets.GetCharacterRig(static_cast<CharacterModelId>(rIdx));
+            if (!rig || !rig->loaded || !rig->anims || rig->animCount <= 0) continue;
+            const auto& npc = world.npcs[npcIdx];
+            int clip = rig->animIdle;
+            int frame = 0;
+            if (npc.moveSpeed > 5.8f) {
+                clip = rig->animRun;
+                int fc = std::max(1, rig->anims[clip].frameCount);
+                frame = static_cast<int>(std::fmod(std::abs(npc.walkCycle) * 4.2f, static_cast<float>(fc))) % fc;
+            } else if (npc.moveSpeed > 0.35f) {
+                clip = rig->animWalk;
+                int fc = std::max(1, rig->anims[clip].frameCount);
+                frame = static_cast<int>(std::fmod(std::abs(npc.walkCycle) * 3.8f, static_cast<float>(fc))) % fc;
+            } else {
+                clip = rig->animIdle;
+                int fc = std::max(1, rig->anims[clip].frameCount);
+                double phase = now * 24.0 + static_cast<double>(rIdx) * 7.0;
+                frame = static_cast<int>(std::fmod(std::abs(phase), static_cast<double>(fc))) % fc;
+            }
+            frame &= ~1; // Smooth ~15 Hz pose cadence -> halves VBO re-uploads
+            SkinCharacterRig(*rig, clip, frame);
+        }
+    }
+
+    // Phase 2: Stream all visible NPC draw calls cleanly with zero mid-frame VBO overwrites!
+    const float camFx = world.cameraForwardXZ.x;
+    const float camFz = world.cameraForwardXZ.y;
+    const float camRx = -camFz;
+    const float camRz = camFx;
     for (size_t i = 0; i < world.npcs.size(); ++i) {
         const auto& npc = world.npcs[i];
         if (!npc.alive || !npc.active) continue;
@@ -910,43 +1039,17 @@ void DrawNPCs3D(const WorldState& world, const CityMap& city, const GameAssets& 
         float dz = npc.pos.y - focus.y;
         float dSq = dx * dx + dz * dz;
         if (dSq > maxRSq) continue;
-
-        CharacterModelId rigId = CharacterModelId::Woman;
-        if (npc.role == NPCRole::LoanSharkGoon || npc.role == NPCRole::PoliceOfficer) {
-            rigId = CharacterModelId::Goon;
-        } else if (npc.role == NPCRole::Ally) {
-            rigId = CharacterModelId::Maya;
-        } else if (npc.role == NPCRole::BarManager) {
-            rigId = CharacterModelId::Maya;
-        } else if (npc.isYangoPassenger) {
-            rigId = (i % 2 == 0) ? CharacterModelId::Bikram : CharacterModelId::Woman;
-        } else {
-            static const CharacterModelId kCivPool[4] = {
-                CharacterModelId::Woman,
-                CharacterModelId::Bikram,
-                CharacterModelId::Maya,
-                CharacterModelId::Goon
-            };
-            rigId = kCivPool[i % 4];
+        if (!shadowOnly && dSq > 18.0f * 18.0f) {
+            float ahead = dx * camFx + dz * camFz;
+            if (ahead < -20.0f) continue;
+            float lat = std::abs(dx * camRx + dz * camRz);
+            if (lat > std::max(0.0f, ahead + 16.0f) * 1.15f + 12.0f) continue;
         }
 
-        // Skin close NPCs (<28m) individually; share 1 animated walk pose per rig beyond 28m
-        bool doSkin = false;
-        if (!shadowOnly) {
-            if (dSq <= nearAnimSq) {
-                doSkin = true;
-            } else {
-                int idx = static_cast<int>(rigId);
-                if (!distantRigSkinned[idx]) {
-                    distantRigSkinned[idx] = true;
-                    doSkin = true;
-                }
-            }
-        }
-
+        CharacterModelId rigId = pickRigId(npc, i);
         bool isDowned = (npc.downedTimer > 0.0f);
         DrawCharacter3D(city, assets, renderer, rigId, npc.pos, npc.heading,
-                        npc.walkCycle, npc.moveSpeed, 0.0f, npc.hitFlash, false, shadowOnly, doSkin, isDowned);
+                        npc.walkCycle, npc.moveSpeed, 0.0f, npc.hitFlash, false, shadowOnly, false, isDowned);
 
         if (!shadowOnly && !isDowned) {
             float gy = city.GetTerrainHeight(npc.pos.x, npc.pos.y);
@@ -998,6 +1101,15 @@ void DrawNPCs3D(const WorldState& world, const CityMap& city, const GameAssets& 
                 renderer.DrawLitBox({0.0f,  0.39f, 0.0f}, {0.024f,0.44f, 0.024f},rifleSteel);  // Barrel
                 rlPopMatrix();
 
+                rlPopMatrix();
+            } else if (npc.name == "TIA Ground Crew") {
+                // High-visibility airside marshal safety vest + reflective stripe
+                rlPushMatrix();
+                rlTranslatef(npc.pos.x, gy + 0.25f, npc.pos.y);
+                rlRotatef(npc.heading * RAD2DEG, 0.0f, 1.0f, 0.0f);
+                renderer.SetMaterialProps(0.45f, 0.15f, 0, false);
+                renderer.DrawLitBox({0.0f, 1.22f, 0.01f}, {0.32f, 0.42f, 0.22f}, npc.shirtColor);
+                renderer.DrawLitBox({0.0f, 1.14f, 0.01f}, {0.34f, 0.07f, 0.24f}, Color{236, 240, 246, 255});
                 rlPopMatrix();
             } else if (npc.role == NPCRole::BarManager) {
                 DrawSphere({npc.pos.x, gy + 2.45f, npc.pos.y}, 0.18f, Color{60, 225, 255, 255});
