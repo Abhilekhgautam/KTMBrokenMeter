@@ -2,6 +2,9 @@
 
 #include <raymath.h>
 #include <rlgl.h>
+#ifdef __EMSCRIPTEN__
+#include <GLES3/gl3.h>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -55,12 +58,34 @@ RenderTexture2D CreateShadowMapFBO(int width, int height) {
 
     if (target.id > 0) {
         rlEnableFramebuffer(target.id);
+#ifdef __EMSCRIPTEN__
+        // WebGL2 requires a sized internal format (GL_DEPTH_COMPONENT24) for depth textures;
+        // Raylib 5.5's rlLoadTextureDepth passes unsized GL_DEPTH_COMPONENT on WebGL which causes FBO incomplete.
+        GLuint depthTex = 0;
+        glGenTextures(1, &depthTex);
+        glBindTexture(GL_TEXTURE_2D, depthTex);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0,
+                     GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        target.depth.id = depthTex;
+#else
         target.depth.id = rlLoadTextureDepth(width, height, false);
+#endif
         target.depth.width = width;
         target.depth.height = height;
         target.depth.format = 19; // DEPTH_COMPONENT_24BIT
         target.depth.mipmaps = 1;
         rlFramebufferAttach(target.id, target.depth.id, RL_ATTACHMENT_DEPTH, RL_ATTACHMENT_TEXTURE2D, 0);
+#ifdef __EMSCRIPTEN__
+        // rlFramebufferAttach unbinds back to FBO 0; re-bind target.id before setting GL_NONE draw buffer!
+        rlEnableFramebuffer(target.id);
+        GLenum drawNone = GL_NONE;
+        glDrawBuffers(1, &drawNone);
+#endif
         if (!rlFramebufferComplete(target.id)) {
             std::cerr << "[Renderer] WARNING: Shadowmap FBO incomplete! Falling back to shadowless mode.\n";
             rlDisableFramebuffer();
@@ -448,6 +473,12 @@ void WorldRenderer::BeginShadowPass(Vector2 focusPos, float focusY) {
     lightCam.fovy = 84.0f;
     lightCam.projection = CAMERA_ORTHOGRAPHIC;
 
+    // Unbind shadowmap from sampler slot 10 before rendering into shadowMap_ FBO
+    // (WebGL2 strictly rejects any draw when an FBO attachment is still bound to an active texture unit!)
+    rlActiveTextureSlot(10);
+    rlDisableTexture();
+    rlActiveTextureSlot(0);
+
     int passFlag = 1;
     SetShaderValue(worldShader_, locShadowPass_, &passFlag, SHADER_UNIFORM_INT);
 
@@ -541,6 +572,9 @@ void WorldRenderer::EndScenePass() {
     if (!ready_) return;
     EndMode3D();
     EndTextureMode();
+    rlActiveTextureSlot(10);
+    rlDisableTexture();
+    rlActiveTextureSlot(0);
 }
 
 void WorldRenderer::DrawPostProcessedToScreen(float damageFlash) const {
@@ -548,6 +582,11 @@ void WorldRenderer::DrawPostProcessedToScreen(float damageFlash) const {
 
     bool doBloom = (graphicsQuality_ >= 1);
     if (doBloom) {
+        // Ensure bloomTarget_.texture is not still bound on slot 1 from the previous frame's post pass
+        rlActiveTextureSlot(1);
+        rlDisableTexture();
+        rlActiveTextureSlot(0);
+
         // Ultra-fast Quarter-Res HDR Bright Extract + 5-tap Kawase Blur Pass!
         float texel[2] = {1.0f / static_cast<float>(targetW_), 1.0f / static_cast<float>(targetH_)};
         SetShaderValue(bloomShader_, locBloomTexel_, texel, SHADER_UNIFORM_VEC2);
@@ -589,6 +628,10 @@ void WorldRenderer::DrawPostProcessedToScreen(float damageFlash) const {
     Rectangle dst{0.0f, 0.0f, static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight())};
     DrawTexturePro(sceneTarget_.texture, src, dst, {0.0f, 0.0f}, 0.0f, WHITE);
     EndShaderMode();
+    rlActiveTextureSlot(1);
+    rlDisableTexture();
+    rlActiveTextureSlot(0);
+    rlDisableTexture();
 }
 
 void WorldRenderer::SetMaterialProps(float roughness, float specStrength,

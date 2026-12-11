@@ -49,10 +49,10 @@ struct TriBuilder {
     std::vector<unsigned char> colors;
 
     void Clear() {
-        vertices.clear();
-        normals.clear();
-        texcoords.clear();
-        colors.clear();
+        std::vector<float>().swap(vertices);
+        std::vector<float>().swap(normals);
+        std::vector<float>().swap(texcoords);
+        std::vector<unsigned char>().swap(colors);
     }
 
     size_t TriangleCount() const { return vertices.size() / 9; }
@@ -133,8 +133,16 @@ struct TriBuilder {
             mesh.texcoords = static_cast<float*>(RL_MALLOC(texcoords.size() * sizeof(float)));
             std::memcpy(mesh.texcoords, texcoords.data(), texcoords.size() * sizeof(float));
         }
-        UploadMesh(&mesh, false);
         Clear();
+        UploadMesh(&mesh, false);
+        // Static GPU-resident city chunk meshes never read CPU vertex arrays again:
+        // freeing them immediately cuts WASM & native RAM usage by hundreds of MB!
+        if (mesh.vaoId > 0) {
+            RL_FREE(mesh.vertices);  mesh.vertices = nullptr;
+            RL_FREE(mesh.normals);   mesh.normals = nullptr;
+            RL_FREE(mesh.colors);    mesh.colors = nullptr;
+            RL_FREE(mesh.texcoords); mesh.texcoords = nullptr;
+        }
         Model mdl = LoadModelFromMesh(mesh);
         if (useWaterShader) {
             renderer.ApplyWaterShader(mdl);
@@ -7144,10 +7152,66 @@ void CityMap::BuildBatchedMeshes(const WorldRenderer& renderer) {
     const bool hasBaneshwor = HasLandmark("baneshwor_chowk");
     const Vector2 baneshworPos = hasBaneshwor ? GetLandmarkPos("baneshwor_chowk") : Vector2{0.0f, 0.0f};
 
+    // Phase 3A: Flush roads, footpaths, bridges, water & billboards to GPU VAOs and release their CPU buffers
+    // BEFORE generating 58k+ building meshes so WASM/low-RAM peak heap stays tiny (~120 MB instead of >1 GB)!
+    std::unordered_map<long long, CityChunk> stagedChunks;
+    stagedChunks.reserve(chunkMap.size() + 256);
+    for (auto& [key, data] : chunkMap) {
+        CityChunk chunk;
+        chunk.center = {(static_cast<float>(data.cx) + 0.5f) * kChunkSize,
+                        (static_cast<float>(data.cz) + 0.5f) * kChunkSize};
+        if (data.roadBuilder.TriangleCount() > 0) {
+            chunk.roadModel = data.roadBuilder.FlushToModel(true, renderer);
+            chunk.hasRoad = true;
+        }
+        if (data.sidewalkBuilder.TriangleCount() > 0) {
+            chunk.sidewalkModel = data.sidewalkBuilder.FlushToModel(true, renderer);
+            chunk.hasSidewalk = true;
+        }
+        if (data.billboardBuilder.TriangleCount() > 0) {
+            chunk.billboardModel = data.billboardBuilder.FlushToModel(true, renderer);
+            chunk.hasBillboard = true;
+        }
+        if (data.bridgeBuilder.TriangleCount() > 0) {
+            chunk.bridgeModel = data.bridgeBuilder.FlushToModel(true, renderer, false);
+            chunk.hasBridge = true;
+        }
+        if (data.waterBuilder.TriangleCount() > 0) {
+            chunk.waterModel = data.waterBuilder.FlushToModel(true, renderer, true);
+            chunk.hasWater = true;
+        }
+        stagedChunks.emplace(key, std::move(chunk));
+    }
+
+    // Bucket building indices by spatial chunk key (4-8 bytes per building!)
+    std::unordered_map<long long, std::vector<size_t>> bldByChunk;
     for (size_t bi = 0; bi < buildings_.size(); ++bi) {
         const auto& b = buildings_[bi];
         if (b.footprint.size() < 3) continue;
-        auto& ch = getChunk(b.center.x, b.center.y);
+        int cx = static_cast<int>(std::floor(b.center.x / kChunkSize));
+        int cz = static_cast<int>(std::floor(b.center.y / kChunkSize));
+        long long k = CellKey(cx, cz);
+        if (stagedChunks.find(k) == stagedChunks.end()) {
+            CityChunk chunk;
+            chunk.center = {(static_cast<float>(cx) + 0.5f) * kChunkSize,
+                            (static_cast<float>(cz) + 0.5f) * kChunkSize};
+            stagedChunks.emplace(k, std::move(chunk));
+        }
+        bldByChunk[k].push_back(bi);
+    }
+
+    // Phase 3B: Build & flush wall/shop/roof meshes ONE CHUNK AT A TIME!
+    chunks_.reserve(stagedChunks.size());
+    for (auto& [chunkKey, stagedChunk] : stagedChunks) {
+        ChunkBuildData localBuild;
+        auto cmIt = chunkMap.find(chunkKey);
+        ChunkBuildData& ch = (cmIt != chunkMap.end()) ? cmIt->second : localBuild;
+
+        auto bldIt = bldByChunk.find(chunkKey);
+        if (bldIt != bldByChunk.end()) {
+            for (size_t bi : bldIt->second) {
+                const auto& b = buildings_[bi];
+                if (b.footprint.size() < 3) continue;
 
         float baseY = GetTerrainHeight(b.center.x, b.center.y);
         float minCornerY = baseY;
@@ -7348,49 +7412,28 @@ void CityMap::BuildBatchedMeshes(const WorldRenderer& renderer) {
                 }
             }
         }
-    }
+            }
+        }
 
-    // 4. Flush every non-empty spatial chunk into GPU VAOs
-    chunks_.reserve(chunkMap.size());
-    for (auto& [key, data] : chunkMap) {
-        CityChunk chunk;
-        chunk.center = {(static_cast<float>(data.cx) + 0.5f) * kChunkSize,
-                        (static_cast<float>(data.cz) + 0.5f) * kChunkSize};
-        if (data.roadBuilder.TriangleCount() > 0) {
-            chunk.roadModel = data.roadBuilder.FlushToModel(true, renderer);
-            chunk.hasRoad = true;
+        // Flush this chunk's building geometry immediately to GPU VAOs and free CPU buffers
+        if (ch.wallBuilder.TriangleCount() > 0) {
+            stagedChunk.wallModel = ch.wallBuilder.FlushToModel(true, renderer);
+            stagedChunk.hasWall = true;
         }
-        if (data.sidewalkBuilder.TriangleCount() > 0) {
-            chunk.sidewalkModel = data.sidewalkBuilder.FlushToModel(true, renderer);
-            chunk.hasSidewalk = true;
+        if (ch.shopBuilder.TriangleCount() > 0) {
+            stagedChunk.shopModel = ch.shopBuilder.FlushToModel(true, renderer);
+            stagedChunk.hasShop = true;
         }
-        if (data.wallBuilder.TriangleCount() > 0) {
-            chunk.wallModel = data.wallBuilder.FlushToModel(true, renderer);
-            chunk.hasWall = true;
+        if (ch.roofBuilder.TriangleCount() > 0) {
+            stagedChunk.roofModel = ch.roofBuilder.FlushToModel(true, renderer);
+            stagedChunk.hasRoof = true;
         }
-        if (data.shopBuilder.TriangleCount() > 0) {
-            chunk.shopModel = data.shopBuilder.FlushToModel(true, renderer);
-            chunk.hasShop = true;
+        if (cmIt != chunkMap.end()) {
+            chunkMap.erase(cmIt);
         }
-        if (data.roofBuilder.TriangleCount() > 0) {
-            chunk.roofModel = data.roofBuilder.FlushToModel(true, renderer);
-            chunk.hasRoof = true;
-        }
-        if (data.billboardBuilder.TriangleCount() > 0) {
-            chunk.billboardModel = data.billboardBuilder.FlushToModel(true, renderer);
-            chunk.hasBillboard = true;
-        }
-        if (data.bridgeBuilder.TriangleCount() > 0) {
-            chunk.bridgeModel = data.bridgeBuilder.FlushToModel(true, renderer, false);
-            chunk.hasBridge = true;
-        }
-        if (data.waterBuilder.TriangleCount() > 0) {
-            chunk.waterModel = data.waterBuilder.FlushToModel(true, renderer, true);
-            chunk.hasWater = true;
-        }
-        if (chunk.hasRoad || chunk.hasSidewalk || chunk.hasWall || chunk.hasShop || chunk.hasRoof ||
-            chunk.hasBillboard || chunk.hasBridge || chunk.hasWater) {
-            chunks_.push_back(std::move(chunk));
+        if (stagedChunk.hasRoad || stagedChunk.hasSidewalk || stagedChunk.hasWall || stagedChunk.hasShop ||
+            stagedChunk.hasRoof || stagedChunk.hasBillboard || stagedChunk.hasBridge || stagedChunk.hasWater) {
+            chunks_.push_back(std::move(stagedChunk));
         }
     }
 

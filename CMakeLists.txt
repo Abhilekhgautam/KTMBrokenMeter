@@ -59,8 +59,9 @@ if(EMSCRIPTEN)
         "-sMAX_WEBGL_VERSION=2"
         "-sALLOW_MEMORY_GROWTH=1"
         "-sINITIAL_MEMORY=268435456"
+        "-sMAXIMUM_MEMORY=2147483648"
         "-sSTACK_SIZE=4194304"
-        "-sEXPORTED_RUNTIME_METHODS=['ccall','HEAPF32']"
+        "-sEXPORTED_RUNTIME_METHODS=['ccall','HEAPF32','FS']"
         "--preload-file" "${CMAKE_CURRENT_SOURCE_DIR}/assets@/assets"
         "--shell-file" "${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html"
     )

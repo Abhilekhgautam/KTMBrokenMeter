@@ -262,8 +262,9 @@ void main()
 
     // Real-time Dynamic Point Lights (headlights, streetlamps, police sirens, Banda fires!)
     vec3 pointContrib = vec3(0.0);
-    for (int i = 0; i < numLights && i < MAX_LIGHTS; ++i)
+    for (int i = 0; i < MAX_LIGHTS; ++i)
     {
+        if (i >= numLights) break;
         vec3 lPos = lightPosRange[i].xyz;
         float range = lightPosRange[i].w;
         vec3 toLight = lPos - fragPosition;

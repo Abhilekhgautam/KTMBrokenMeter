@@ -36,15 +36,34 @@ Built to run smoothly at 60 FPS on low-end laptops (**8 GB RAM, Intel UHD 620 in
 | `Q` / `E` & Scroll | Rotate & Zoom camera |
 | `L` | Toggle **Load-Shedding** (power cut + bright headlight beams) |
 | `M` | Toggle Taxi Meter (inside Maruti Taxi) |
+| `U` / `J` / `K` | Toggle Kathmandu FM Radio / Next station / Next track |
 | `N` | Mute / Unmute audio |
 | `R` | Free repair at Sajan's Garage |
 | `F9` | Jump to next Act 1 mission |
 | `H` | Show / Hide controls |
 
-## Build & Run
+## Custom Kathmandu FM Radio Music
+Drop `.mp3`, `.ogg`, `.wav`, or `.flac` files into `assets/music/` (or organize subdirectories as separate tunable FM stations). On the **WebGL2** build, any tracks in `assets/music/` are bundled automatically at build time, and players can also click **`+ FM MUSIC`** or drag-and-drop audio files directly onto the browser window at runtime.
+
+## Build & Run (Native Desktop)
 
 ```bash
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j4
 ./build/KTMBrokenMeter
 ```
+
+## Build & Run (WebGL2 / Browser)
+
+Requires the [Emscripten SDK (`emsdk`)](https://emscripten.org/docs/getting_started/downloads.html):
+
+```bash
+# Build into build-web/ and stage static files in _site/
+./tools/build_web.sh
+
+# Build and immediately serve locally at http://127.0.0.1:8080/
+./tools/build_web.sh --serve
+```
+
+The staged `_site/` folder (`index.html`, `KTMBrokenMeter.js`, `KTMBrokenMeter.wasm`, `KTMBrokenMeter.data`, `.nojekyll`) is ready for any static host or GitHub Pages (automated via `.github/workflows/deploy-pages.yml`).
+

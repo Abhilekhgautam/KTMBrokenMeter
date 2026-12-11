@@ -152,18 +152,22 @@ float ComputeShadow(vec4 posLightSpace, vec3 normal, vec3 lightDir)
     else
     {
         vec2 texelSize = 1.0 / vec2(float(shadowMapResolution));
-        const vec2 poisson[9] = vec2[9](
-            vec2( 0.00,  0.00),
-            vec2( 0.95,  0.15), vec2(-0.92, -0.22),
-            vec2( 0.18,  0.94), vec2(-0.24, -0.90),
-            vec2( 0.68, -0.64), vec2(-0.66,  0.68),
-            vec2( 0.52,  0.54), vec2(-0.54, -0.52)
+        float ang = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) * 6.2831853;
+        float ca = cos(ang);
+        float sa = sin(ang);
+        mat2 rot = mat2(ca, -sa, sa, ca);
+        const vec2 poisson4[4] = vec2[4](
+            vec2(-0.65, -0.35),
+            vec2( 0.72, -0.28),
+            vec2(-0.28,  0.74),
+            vec2( 0.42,  0.64)
         );
-        for (int i = 0; i < 9; ++i)
+        for (int i = 0; i < 4; ++i)
         {
-            shadow += (currentDepth > texture(shadowMap, projCoords.xy + poisson[i] * texelSize * 1.15).r) ? 1.0 : 0.0;
+            vec2 off = (rot * poisson4[i]) * texelSize * 1.35;
+            shadow += (currentDepth > texture(shadowMap, projCoords.xy + off).r) ? 1.0 : 0.0;
         }
-        shadow /= 9.0;
+        shadow *= 0.25;
     }
 
     vec2 edge = abs(projCoords.xy - 0.5) * 2.0;

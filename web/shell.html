@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Kathmandu: Broken Meter — WebGL2 Edition</title>
-  <meta name="description" content="Open-world 3D Kathmandu Valley driving & story game built in C++20 + Raylib + WebGL2. Land on TIA Runway 02, pass the Golden Namaste Gate, and drive Yango across New Baneshwor, Maitighar, Singha Durbar & Ring Road." />
+  <meta name="description" content="Open-world 3D Kathmandu Valley driving & story game built in C++20 + Raylib + WebGL2. Land on TIA Runway 02, cross the Gwarko Flyover & Bagmati bridges, and drive across New Baneshwor, Maitighar, Singha Durbar & Narayanhiti." />
   <meta property="og:title" content="Kathmandu: Broken Meter — Play in Browser (WebGL2)" />
-  <meta property="og:description" content="Land a Nepal Airlines A320 at TIA, drive Baba's Maruti 800 through the Namaste Gate to New Baneshwor Chowk, and hustle Yango across Kathmandu Valley." />
+  <meta property="og:description" content="Land a Nepal Airlines A320 at TIA, drive Baba's Maruti 800 through New Baneshwor, Gwarko Flyover, Singha Durbar & Narayanhiti Palace with custom Kathmandu FM radio." />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <style>
@@ -51,18 +51,43 @@
     #controls {
       position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
       padding: 6px 14px; border-radius: 999px;
-      background: rgba(10, 12, 18, 0.72); border: 1px solid rgba(250, 204, 82, 0.28);
+      background: rgba(10, 12, 18, 0.74); border: 1px solid rgba(250, 204, 82, 0.28);
       font-size: 12px; color: #d8dee9; pointer-events: none; white-space: nowrap; z-index: 5;
+      max-width: 96vw; overflow: hidden; text-overflow: ellipsis;
     }
     #controls b { color: #facc52; }
 
-    #touchToggle {
+    #topPills {
       position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
-      z-index: 20; padding: 6px 12px; border-radius: 999px;
-      background: rgba(12, 15, 22, 0.76); border: 1px solid rgba(250, 204, 82, 0.45);
-      color: #facc52; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
-      cursor: pointer; backdrop-filter: blur(4px);
+      z-index: 20; display: flex; gap: 8px; align-items: center;
     }
+    .pill-btn {
+      padding: 6px 12px; border-radius: 999px;
+      background: rgba(12, 15, 22, 0.78); border: 1px solid rgba(250, 204, 82, 0.45);
+      color: #facc52; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+      cursor: pointer; backdrop-filter: blur(4px); transition: background 0.15s ease;
+    }
+    .pill-btn:hover { background: rgba(28, 34, 48, 0.9); }
+    .pill-btn.music { border-color: rgba(108, 226, 170, 0.55); color: #7ef0b8; }
+
+    #toast {
+      position: absolute; top: 52px; left: 50%; transform: translateX(-50%);
+      z-index: 25; padding: 7px 14px; border-radius: 999px;
+      background: rgba(14, 20, 30, 0.88); border: 1px solid rgba(126, 240, 184, 0.5);
+      color: #e8fff3; font-size: 12px; font-weight: 600;
+      opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+      white-space: nowrap;
+    }
+    #toast.show { opacity: 1; }
+
+    #dropHint {
+      position: absolute; inset: 0; z-index: 28;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(8, 12, 20, 0.76); border: 3px dashed #7ef0b8;
+      color: #e8fff3; font-size: 20px; font-weight: 800; letter-spacing: 0.06em;
+      pointer-events: none;
+    }
+    #dropHint.active { display: flex; }
 
     #touchHud {
       position: absolute; inset: 0; z-index: 15; pointer-events: none;
@@ -110,7 +135,14 @@
 
     <canvas class="emscripten" id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
 
-    <button id="touchToggle" type="button">TOUCH PAD</button>
+    <div id="topPills">
+      <button id="touchToggle" class="pill-btn" type="button">TOUCH PAD</button>
+      <button id="musicUploadBtn" class="pill-btn music" type="button" title="Load local MP3/OGG/WAV/FLAC tracks into Kathmandu FM Radio">+ FM MUSIC</button>
+      <input id="musicFileInput" type="file" accept=".mp3,.ogg,.wav,.flac,audio/*" multiple style="display:none" />
+    </div>
+
+    <div id="toast"></div>
+    <div id="dropHint">DROP MP3 / OGG / WAV TRACKS FOR KATHMANDU FM RADIO</div>
 
     <div id="touchHud">
       <div class="t-top">
@@ -137,7 +169,7 @@
     </div>
 
     <div id="controls">
-      <b>WASD</b> Drive/Move &nbsp;|&nbsp; <b>F</b> Car &nbsp;|&nbsp; <b>TAB</b> Weapon &nbsp;|&nbsp; <b>SPACE</b> Attack/Drift &nbsp;|&nbsp; <b>U</b> Radio &nbsp;|&nbsp; <b>ESC</b> Menu
+      <b>WASD</b> Drive/Move &nbsp;|&nbsp; <b>F</b> Car &nbsp;|&nbsp; <b>SPACE</b> Drift/Attack &nbsp;|&nbsp; <b>M</b> Meter &nbsp;|&nbsp; <b>U</b>/<b>J</b>/<b>K</b> FM Radio &nbsp;|&nbsp; <b>L</b> Load-Shedding &nbsp;|&nbsp; <b>ESC</b> Menu
     </div>
   </div>
   <script>
@@ -146,9 +178,22 @@
     var loaderEl = document.getElementById('loader');
     var touchHud = document.getElementById('touchHud');
     var touchToggle = document.getElementById('touchToggle');
+    var musicUploadBtn = document.getElementById('musicUploadBtn');
+    var musicFileInput = document.getElementById('musicFileInput');
+    var toastEl = document.getElementById('toast');
+    var dropHintEl = document.getElementById('dropHint');
+    var canvasEl = document.getElementById('canvas');
     var wasmReady = false;
+    var toastTimer = null;
 
     var held = { left: false, right: false, gas: false, brake: false, drift: false };
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function() { toastEl.classList.remove('show'); }, 3200);
+    }
 
     function pushTouchAxes() {
       if (!wasmReady || typeof Module.ccall !== 'function') return;
@@ -188,12 +233,85 @@
       window.addEventListener(evt, unlockWebAudio, { passive: true, capture: true });
     });
 
+    function loadBrowserMusicFiles(fileList) {
+      if (!fileList || !fileList.length) return;
+      if (!wasmReady || !Module.FS || typeof Module.ccall !== 'function') {
+        showToast('Wait for Kathmandu Valley to finish loading first.');
+        return;
+      }
+      unlockWebAudio();
+      var validExt = /\.(mp3|ogg|wav|flac)$/i;
+      var files = [];
+      for (var i = 0; i < fileList.length; i++) {
+        if (validExt.test(fileList[i].name)) files.push(fileList[i]);
+      }
+      if (!files.length) {
+        showToast('Please select .mp3, .ogg, .wav, or .flac audio files.');
+        return;
+      }
+      try { Module.FS.mkdir('/assets'); } catch (e) {}
+      try { Module.FS.mkdir('/assets/music'); } catch (e) {}
+
+      var loaded = 0;
+      files.forEach(function(file) {
+        var reader = new FileReader();
+        reader.onload = function() {
+          try {
+            var safeName = file.name.replace(/[\\/]/g, '_');
+            Module.FS.writeFile('/assets/music/' + safeName, new Uint8Array(reader.result));
+          } catch (err) {
+            console.error('[WebFM] Failed to write track:', file.name, err);
+          }
+          loaded++;
+          if (loaded === files.length) {
+            var total = Module.ccall('RescanRadioMusicWeb', 'number', [], []);
+            showToast('Kathmandu FM ready: ' + total + ' track' + (total === 1 ? '' : 's') + ' (U / J / K)');
+            canvasEl.focus();
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    musicUploadBtn.addEventListener('click', function() {
+      unlockWebAudio();
+      musicFileInput.value = '';
+      musicFileInput.click();
+    });
+    musicFileInput.addEventListener('change', function(e) {
+      loadBrowserMusicFiles(e.target.files);
+    });
+
+    var dragDepth = 0;
+    window.addEventListener('dragenter', function(e) {
+      e.preventDefault();
+      dragDepth++;
+      dropHintEl.classList.add('active');
+    });
+    window.addEventListener('dragover', function(e) {
+      e.preventDefault();
+    });
+    window.addEventListener('dragleave', function(e) {
+      e.preventDefault();
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) dropHintEl.classList.remove('active');
+    });
+    window.addEventListener('drop', function(e) {
+      e.preventDefault();
+      dragDepth = 0;
+      dropHintEl.classList.remove('active');
+      if (e.dataTransfer && e.dataTransfer.files) {
+        loadBrowserMusicFiles(e.dataTransfer.files);
+      }
+    });
+
     if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
       touchHud.classList.add('visible');
     }
     touchToggle.addEventListener('click', function() {
       unlockWebAudio();
       touchHud.classList.toggle('visible');
+      canvasEl.focus();
     });
 
     document.querySelectorAll('[data-hold]').forEach(function(btn) {

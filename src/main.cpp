@@ -1501,6 +1501,20 @@ EMSCRIPTEN_KEEPALIVE void TriggerTouchButton(int btnId) {
         default: break;
     }
 }
+
+EMSCRIPTEN_KEEPALIVE int RescanRadioMusicWeb() {
+    if (!g_activeApp) return 0;
+    g_activeApp->audio.EnsureUnlocked();
+    g_activeApp->audio.RescanRadioMusic();
+    int total = g_activeApp->audio.GetRadioTrackCount();
+    if (total > 0) {
+        g_activeApp->world.settings.radioOn = true;
+        g_activeApp->world.mission.bannerTitle = "FM: " + g_activeApp->audio.GetRadioStationName();
+        g_activeApp->world.mission.bannerSub = "Now Playing: " + g_activeApp->audio.GetRadioTrackName() + "  ([J] Stn  [K] Next)";
+        g_activeApp->world.mission.bannerTimer = 3.2f;
+    }
+    return total;
+}
 }
 #endif
 
